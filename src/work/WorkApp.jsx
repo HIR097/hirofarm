@@ -618,7 +618,7 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
                     {!m.real && ' · 예시'}
                   </div>
                   <div style={{ marginTop: 10, padding: 12, borderRadius: 14, background: 'var(--surface2)' }}>
-                    <div style={label}>{m.verdict === 'add' ? '이렇게 업무현황에 올리려고 해' : m.verdict === 'ask' ? '너한테 시킨 일이면 이렇게 올릴게' : '안 올려도 될 것 같아 — 올린다면 이렇게'}</div>
+                    <div style={label}>{m.cardId ? '회신이 왔어 — 기존 카드를 이렇게 갱신할까?' : m.verdict === 'add' ? '이렇게 업무현황에 올리려고 해' : m.verdict === 'ask' ? '너한테 시킨 일이면 이렇게 올릴게' : '안 올려도 될 것 같아 — 올린다면 이렇게'}</div>
                     <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 6, lineHeight: 1.45 }}>{m.card.title}</div>
                     {m.card.notes.map((n, i) => (
                       <div key={i} style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 3, lineHeight: 1.5 }}>
@@ -703,7 +703,7 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
 
 // ── 대화창 ───────────────────────────────────────────────────
 // 주기표·업무현황 기한을 보고 "했어?" 를 묻는다. 안 했다고 한 건은 7일 동안 계속 다시 묻는다.
-function buildChat(today, cards, answers, pendingMail, retired = {}, mails = []) {
+function buildChat(today, cards, answers, pendingMail, retired = {}, mails = [], mute = {}) {
   const t = ymd(today)
   const out = [{ say: `하윤, 히로야. ${today.getMonth() + 1}월 ${today.getDate()}일 ${DOW[today.getDay()]}요일이야. 오늘 챙길 것부터 볼게.` }]
   const ask = (key, text, yes, no, extra) => out.push({ key, ask: text, yes, no, ...extra })
@@ -750,16 +750,16 @@ function buildChat(today, cards, answers, pendingMail, retired = {}, mails = [])
     const when = ymd(d) === ymd(addDays(today, 1)) ? `내일 ${md(d)}` : md(d)
     for (const s of scheduleOn(d, retired)) {
       const wk = isWeekend(d) ? ' 주말이라 응당일 다시 확인해.' : ''
-      ask(`prep:${s.id}@${ymd(d)}`, `${when} ${s.title}${s.direct ? ' (직접 지급)' : ''} 있어.${wk} 준비됐어?`, '준비 끝', '아직', { sid: s.id })
+      if (!mute.prep) ask(`prep:${s.id}@${ymd(d)}`, `${when} ${s.title}${s.direct ? ' (직접 지급)' : ''} 있어.${wk} 준비됐어?`, '준비 끝', '아직', { sid: s.id })
     }
     for (const c of cards) {
-      if (c.status !== 'done' && c.due === ymd(d)) ask(`prep:${c.id}@${ymd(d)}`, `${when}까지 [${LANE[c.fund]}] ${c.title}. 준비됐어?`, '준비 끝', '아직')
+      if (!mute.prep && c.status !== 'done' && c.due === ymd(d)) ask(`prep:${c.id}@${ymd(d)}`, `${when}까지 [${LANE[c.fund]}] ${c.title}. 준비됐어?`, '준비 끝', '아직')
     }
   }
   // 최종 확인 — 회신 초안이 있는데 아직 '할 일' 인 카드는 보냈는지, '회신 대기' 카드는 답이 왔는지 매일 묻는다
   for (const c of cards) {
-    if (c.status === 'todo' && c.draft) ask(`sent:${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 회신 메일 보냈어?`, '보냈어', '아직', { set: { id: c.id, status: 'wait' } })
-    if (c.status === 'wait') ask(`back:${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 기다리던 회신 왔어?`, '왔어', '아직', { set: { id: c.id, status: 'todo' } })
+    if (!mute.sent && c.status === 'todo' && c.draft) ask(`sent:${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 회신 메일 보냈어?`, '보냈어', '아직', { set: { id: c.id, status: 'wait' } })
+    // '회신 왔어?' 는 묻지 않는다 — 회신은 메일 루틴이 추적하고, 오면 알림에서 카드를 갱신할지 묻는다 (26-12-02 사용자 지시)
   }
   if (out.length === 1) out.push({ say: '주기표상 오늘·내일 챙길 건 없어.' })
 
@@ -775,7 +775,7 @@ function buildChat(today, cards, answers, pendingMail, retired = {}, mails = [])
   const gone = DATA.schedule.filter((s) => retired[s.id])
   if (gone.length) out.push({ say: '이제 안 챙기기로 한 주기 업무야.', gone })
   // 알림에서 아직 분류(올림/안 올림)하지 않은 메일 — 하나씩 짚어 준다
-  for (const m of mails.slice(0, 8)) out.push({ say: `아직 판단 안 한 메일이야: [${LANE[m.fund] || '미분류'}] ${m.subject}`, go: 'notice' })
+  if (!mute.mail) for (const m of mails.slice(0, 8)) out.push({ say: `아직 판단 안 한 메일이야: [${LANE[m.fund] || '미분류'}] ${m.subject}`, go: 'notice' })
   if (pendingMail > mails.slice(0, 8).length) out.push({ say: `알림 센터에 메일 ${pendingMail}건이 네 판단을 기다리고 있어.`, go: 'notice' })
   return out
 }
@@ -803,6 +803,16 @@ const AI_TOOLS = [
     name: 'answer_question',
     description: '답장 대상 질문에 했는지 여부를 기록한다. yes 는 했다/지급했다/준비됐다, no 는 아직.',
     input_schema: { type: 'object', properties: { key: { type: 'string', description: '답장 대상 질문의 key' }, answer: { type: 'string', enum: ['yes', 'no'] } }, required: ['key', 'answer'] },
+  },
+  {
+    name: 'mute_questions',
+    description: '하윤이 "이런 건 묻지 마" 라고 하면 그 종류의 질문을 끈다(다시 켤 때는 on=false). kind: sent = 회신 메일 보냈는지, prep = 내일 일정 준비됐는지, mail = 아직 판단 안 한 메일 안내.',
+    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sent', 'prep', 'mail'] }, on: { type: 'boolean', description: 'true 면 끄기(묻지 않음), false 면 다시 묻기' } }, required: ['kind', 'on'] },
+  },
+  {
+    name: 'remember_rule',
+    description: '하윤이 앞으로의 일하는 방식·분류 기준·질문 방식을 바꿔 달라고 하면 그 규칙을 한 문장으로 기억한다. 도구로 바로 처리할 수 없는 요청도 여기에 남겨 둔다.',
+    input_schema: { type: 'object', properties: { rule: { type: 'string' } }, required: ['rule'] },
   },
   {
     name: 'request_material',
@@ -837,6 +847,7 @@ async function askAI(talk, context) {
         '아래 [현황]에 있는 사실만 근거로 답하고, 거기 없는 건 모른다고 해. 기한·금액·이름을 지어내지 마. ' +
         '기한이 지났거나 가까운 일, 하윤이 직접 지급해야 하는 건(지엘가산메트로는 수탁은행이 없는 SPC라 직접 지급)을 먼저 챙겨. ' +
         '하윤이 카드 상태 변경·추가·삭제나 주기 업무를 없애 달라고 하면 도구를 써서 처리해. id 는 [현황]의 (id …) 를 그대로 쓰고, 어느 건인지 애매하면 도구를 쓰지 말고 되물어. ' +
+        '하윤이 질문하는 방식·기준 자체를 바꾸라고 하면("이런 건 묻지 마", "앞으로는 이렇게 해") answer_question 으로 넘기지 말고 mute_questions 나 remember_rule 로 반영하고, 어떻게 바꿨는지 말해. 네가 바로 못 바꾸는 것(메일 분류 루틴·화면 구성)은 remember_rule 로 남기고 "터미널의 Claude 에게 넘길 규칙으로 적어 뒀어" 라고 솔직히 말해. ' +
         '메시지가 [답장 대상 질문 …] 으로 시작하면 그 질문 하나에 대한 답이야. 했다/아직이면 answer_question, 매각·종결로 이제 없는 주기 업무라고 하면 retire_schedule, 카드 얘기면 set_status 등으로 그 건만 처리해. ' +
         '삭제와 주기 업무 제외는 하윤이 확인 창에서 한 번 더 눌러야 실제로 반영돼. ' +
         '마크다운 기호(#, *, 표)는 쓰지 말고 필요하면 줄바꿈과 "· " 로만 나열해.\n\n[현황]\n' +
@@ -860,9 +871,9 @@ async function askAI(talk, context) {
   return { text, calls }
 }
 
-function Chat({ today, setToday, cards, history, inbox, decided, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire, onAct }) {
+function Chat({ today, setToday, cards, history, inbox, decided, mute = {}, rules = [], onDropRule, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire, onAct }) {
   const waiting = useMemo(() => inbox.filter((m) => !decided[m.id]), [inbox, decided])
-  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired, waiting), [today, cards, answers, pendingMail, retired, waiting])
+  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired, waiting, mute), [today, cards, answers, pendingMail, retired, waiting, mute])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [replyTo, setReplyTo] = useState(null) // 답장할 질문 (카톡 답장처럼 말풍선을 눌러 고른다)
@@ -895,6 +906,9 @@ function Chat({ today, setToday, cards, history, inbox, decided, answers, onAnsw
       ...Array.from({ length: 32 }, (_, i) => addDays(today, i)).flatMap((d) => scheduleOn(d, retired).map((s) => `- (id ${s.id}) ${ymd(d)}(${DOW[d.getDay()]}) ${s.title}${s.direct ? ' — 직접 지급' : ''}`)),
       '오늘 물어본 것과 답:',
       ...msgs.filter((m) => m.key).map((m) => `- ${m.ask} → ${answers[m.key] === 'yes' ? m.yes : answers[m.key] === 'no' ? m.no : '답 안 함'}`),
+      '하윤이 정한 규칙 (반드시 따른다):',
+      '- 회신 대기 카드에 "회신 왔어?" 를 묻지 않는다. 회신은 메일 루틴이 추적하고, 오면 알림 센터에서 카드를 갱신할지 묻는다.',
+      ...rules.map((r) => '- ' + r),
       '끝난 업무 기록 (화면에는 안 보임):',
       ...history,
       '판단 기다리는 메일:',
@@ -1004,6 +1018,24 @@ function Chat({ today, setToday, cards, history, inbox, decided, answers, onAnsw
             </div>
           )
         })}
+        {rules.length > 0 && (
+          <div className="hy-pop" style={{ ...bubble, ...bot }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <b style={{ flex: 1 }}>내가 기억하는 규칙</b>
+              <button style={{ ...btn(), padding: '3px 9px', fontSize: 12 }} title="터미널의 Claude 에게 붙여 주면 메일 루틴·화면에도 반영합니다" onClick={() => navigator.clipboard?.writeText(rules.map((r) => '- ' + r).join('\n'))}>
+                복사
+              </button>
+            </div>
+            {rules.map((r, i) => (
+              <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 6, fontSize: 12.5, color: 'var(--text-2)' }}>
+                <span style={{ flex: 1 }}>· {r}</span>
+                <button style={{ ...btn(), padding: '2px 8px', fontSize: 12 }} onClick={() => onDropRule(i)}>
+                  지우기
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {talk.map((t, i) => (
           <div key={'t' + i} className="hy-pop" style={{ ...bubble, ...(t.role === 'user' ? me : bot), ...(t.role === 'error' ? { color: RED } : null), opacity: t.failed ? 0.6 : 1 }}>
             {t.quote && <div style={{ fontSize: 12, opacity: 0.7, borderLeft: '2px solid currentColor', paddingLeft: 7, marginBottom: 5 }}>{t.quote}</div>}
@@ -1176,7 +1208,7 @@ export default function WorkApp() {
     }
   }, [unseen.length, chatOpen, panel])
   // 버튼 배지 = 답 안 한 질문 + 판단 기다리는 메일
-  const todo = pendingMail + buildChat(today, cards, st.answers, 0, st.retired).filter((m) => m.key && !st.answers[m.key]).length
+  const todo = pendingMail + buildChat(today, cards, st.answers, 0, st.retired, [], st.mute).filter((m) => m.key && !st.answers[m.key]).length
   // 완료한 카드는 화면에서 사라지고, 언제 끝냈는지만 남긴다 (AI 가 나중에 물으면 답할 수 있게)
   const setStatus = (id, status) =>
     change((s) => ({ ...s, status: { ...s.status, [id]: status }, doneAt: status === 'done' ? { ...s.doneAt, [id]: ymd(new Date()) } : s.doneAt }))
@@ -1185,7 +1217,13 @@ export default function WorkApp() {
     change((s) => ({
       ...s,
       inbox: { ...s.inbox, [m.id]: { d: 'add', fund } },
-      added: [...s.added, { id: 'a_' + m.id, fund, status: 'todo', fromMail: true, ...m.card, ...(urgent == null ? null : { urgent }), next: m.next, draft: m.draft, attach: m.attach }],
+      ...(m.cardId
+        ? {
+            // 회신 대기 카드에 답이 온 경우 등 — 새 카드를 만들지 않고 그 카드를 갱신하고 '할 일' 로 되돌린다
+            edits: { ...s.edits, [m.cardId]: { ...s.edits?.[m.cardId], ...m.card, fund, ...(urgent == null ? null : { urgent }), next: m.next, draft: m.draft, attach: m.attach } },
+            status: { ...s.status, [m.cardId]: 'todo' },
+          }
+        : { added: [...s.added, { id: 'a_' + m.id, fund, status: 'todo', fromMail: true, ...m.card, ...(urgent == null ? null : { urgent }), next: m.next, draft: m.draft, attach: m.attach }] }),
     }))
   const skipMail = (m, reason) => change((s) => ({ ...s, inbox: { ...s.inbox, [m.id]: { d: 'skip', reason } } }))
   const undoMail = (m) =>
@@ -1219,6 +1257,15 @@ export default function WorkApp() {
       const cid = a.key.replace(/^prep:/, '').split('@')[0]
       answer({ key: a.key, card: !a.key.startsWith('prep:') && cards.some((c) => c.id === cid) ? cid : null }, a.answer)
       return a.answer === 'yes' ? '했다고 체크' : '아직으로 체크 — 내일 다시 물어볼게'
+    }
+    if (name === 'mute_questions' && ['sent', 'prep', 'mail'].includes(a.kind)) {
+      change((s) => ({ ...s, mute: { ...s.mute, [a.kind]: !!a.on } }))
+      const what = { sent: '회신 보냈는지', prep: '내일 준비됐는지', mail: '미판단 메일 안내' }[a.kind]
+      return a.on ? `'${what}' 질문은 이제 안 물어볼게` : `'${what}' 질문 다시 물어볼게`
+    }
+    if (name === 'remember_rule' && a.rule) {
+      change((s) => ({ ...s, rules: [...(s.rules || []), a.rule] }))
+      return `규칙으로 기억: ${a.rule}`
     }
     if (name === 'request_material' && a.name) {
       change((s) => ({ ...s, needs: [...(s.needs || []), { id: 'n_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: a.name, why: a.why || '', ref: a.related || '', date: ymd(new Date()), by: '히로' }] }))
@@ -1335,7 +1382,7 @@ export default function WorkApp() {
         </button>
       </div>
       {panel === 'chat' ? (
-        <Chat today={today} setToday={setToday} cards={cards} history={history} inbox={inbox} decided={st.inbox} onAct={act} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
+        <Chat today={today} setToday={setToday} cards={cards} history={history} inbox={inbox} decided={st.inbox} mute={st.mute} rules={st.rules} onDropRule={(i) => change((s) => ({ ...s, rules: (s.rules || []).filter((_, k) => k !== i) }))} onAct={act} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
       ) : (
         <Notices today={today} inbox={inbox} decisions={st.inbox} onAdd={addFromMail} onSkip={skipMail} onUndo={undoMail} />
       )}
