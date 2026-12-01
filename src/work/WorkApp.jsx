@@ -101,6 +101,31 @@ function DueChip({ due, today }) {
   )
 }
 
+// 히로 — 주황색 말랑이 캐릭터 (직접 그린 SVG). 대화창·공지·자료 요청 창의 프로필로 쓴다
+function Hiro({ size = 30 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" style={{ flex: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.18))' }} aria-label="히로">
+      <defs>
+        <radialGradient id="hiroG" gradientUnits="userSpaceOnUse" cx="26" cy="20" r="46">
+          <stop offset="0" stopColor="#ffb561" />
+          <stop offset="1" stopColor="#f47b16" />
+        </radialGradient>
+      </defs>
+      <g fill="url(#hiroG)">
+        <circle cx="21" cy="21" r="15" />
+        <circle cx="43" cy="21" r="15" />
+        <circle cx="21" cy="43" r="15" />
+        <circle cx="43" cy="43" r="15" />
+        <rect x="16" y="16" width="32" height="32" />
+      </g>
+      <ellipse cx="25" cy="33" rx="4.2" ry="6.4" fill="#231a14" />
+      <ellipse cx="39" cy="33" rx="4.2" ry="6.4" fill="#231a14" />
+      <circle cx="26.3" cy="30.4" r="1.5" fill="#fff" />
+      <circle cx="40.3" cy="30.4" r="1.5" fill="#fff" />
+    </svg>
+  )
+}
+
 const STATUS = {
   todo: { label: '할 일', color: 'var(--text)', bg: 'var(--surface2)' },
   wait: { label: '회신 대기', color: AMBER, bg: 'rgba(217,138,0,.13)' },
@@ -264,7 +289,8 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
       <div style={{ position: 'sticky', top: -6, zIndex: 20, background: 'var(--bg)', margin: '0 -6px', padding: '6px 6px 2px' }}>
       <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14, maxHeight: 190, overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: notice.length ? 8 : 0 }}>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>오늘 할 일</span>
+          <span style={{ alignSelf: 'center', display: 'flex' }}><Hiro size={26} /></span>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>히로의 오늘 할 일</span>
           <span style={{ font: `600 11px ${MONO}`, color: 'var(--text-3)' }}>{md(today)}</span>
           {!notice.length && <span style={{ fontSize: 13, color: 'var(--text-2)' }}>오늘·내일 기한이거나 급한 건이 없어.</span>}
         </div>
@@ -886,8 +912,12 @@ function Chat({ today, setToday, cards, history, inbox, decided, answers, onAnsw
   const open = msgs.filter((m) => m.key && !answers[m.key]).length
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 16px 10px' }}>
-        <div style={{ flex: 1, fontSize: 12.5, color: 'var(--text-2)' }}>{open ? `답 안 한 질문 ${open}개` : '오늘 질문은 다 답했어'}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 16px 10px' }}>
+        <Hiro size={38} />
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 14.5, fontWeight: 700 }}>히로</div>
+          <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{open ? `답 안 한 질문 ${open}개` : '오늘 질문은 다 답했어'}</div>
+        </div>
         <input
           type="date"
           value={ymd(today)}
@@ -1432,6 +1462,7 @@ export default function WorkApp() {
         <div onClick={() => setNeedsOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="hy-pop" onClick={(e) => e.stopPropagation()} style={{ ...cardBox, width: 780, maxWidth: '100%', maxHeight: '86%', display: 'flex', flexDirection: 'column', padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12 }}>
+              <span style={{ alignSelf: 'center', display: 'flex' }}><Hiro size={28} /></span>
               <span style={{ fontSize: 17, fontWeight: 700 }}>히로가 요청한 자료</span>
               <span style={{ fontSize: 12.5, color: 'var(--text-2)', flex: 1 }}>판단에 필요한데 아직 없는 것들이야. 주면 체크해 줘.</span>
               <button style={{ ...btn(), padding: '4px 10px' }} onClick={() => navigator.clipboard?.writeText(needs.filter((n) => !st.needDone?.[n.id]).map((n, i) => `${i + 1}\t${n.name}\t${n.why}\t${n.ref || ''}`).join('\n'))}>
