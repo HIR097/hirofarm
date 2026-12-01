@@ -1,4 +1,5 @@
 import { IconSearch, IconSun, IconMoon } from './icons.jsx'
+import ModeSwitch from './ModeSwitch.jsx'
 
 const pill = {
   display: 'flex',
@@ -74,6 +75,7 @@ export default function Header({ title, sub, isDark, onToggleTheme, mobile, onOp
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 'none' }}>
+        <ModeSwitch />
         {/* 좁은 화면에서는 검색 알약을 숨긴다 */}
         {!mobile && (
           <>

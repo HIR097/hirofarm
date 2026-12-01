@@ -2,7 +2,8 @@ import { useMemo, useState, useEffect, useRef } from 'react'
 import { buildCssVars } from '../theme.js'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
 import { useIsMobile } from '../hooks/useIsMobile.js'
-import { setMode, lockNow } from '../lib/gate.js'
+import { lockNow } from '../lib/gate.js'
+import ModeSwitch from '../components/ModeSwitch.jsx'
 import { downloadDocx } from './docx.js'
 import { getApiKey } from '../lib/foodAI.js'
 
@@ -752,7 +753,7 @@ export default function WorkApp() {
   const [accent] = useLocalStorage('hy_accent', 'mono')
   const mobile = useIsMobile(980)
   const [tab, setTab] = useState('board')
-  const [chatOpen, setChatOpen] = useState(!mobile)
+  const [chatOpen, setChatOpen] = useState(false) // 오른쪽에서 밀려 나오는 패널 (화면을 밀지 않고 위에 덮는다)
   const [panel, setPanel] = useState('chat') // 오른쪽 패널: chat 대화 · notice 알림 센터
   const [talk, setTalk] = useState([]) // AI 와 주고받은 말 (새로 고치면 비운다)
   const [today, setToday] = useState(() => new Date())
@@ -764,6 +765,8 @@ export default function WorkApp() {
     [st.status, st.added],
   )
   const pendingMail = DATA.inbox.filter((m) => !st.inbox[m.id]).length
+  // 버튼 배지 = 답 안 한 질문 + 판단 기다리는 메일
+  const todo = pendingMail + buildChat(today, cards, st.answers, 0).filter((m) => m.key && !st.answers[m.key]).length
   const setStatus = (id, status) => setSt((s) => ({ ...s, status: { ...s.status, [id]: status } }))
 
   const addFromMail = (m, fund) =>
@@ -832,11 +835,9 @@ export default function WorkApp() {
       <div style={{ display: 'flex', gap: 6, padding: '18px 14px 10px' }}>
         {seg('chat', '대화')}
         {seg('notice', '알림', pendingMail)}
-        {mobile && (
-          <button style={{ ...btn(), borderRadius: 999 }} onClick={() => setChatOpen(false)}>
-            ✕
-          </button>
-        )}
+        <button style={{ ...btn(), borderRadius: 999 }} onClick={() => setChatOpen(false)} aria-label="패널 닫기">
+          ✕
+        </button>
       </div>
       {panel === 'chat' ? (
         <Chat today={today} setToday={setToday} cards={cards} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} />
@@ -871,7 +872,6 @@ export default function WorkApp() {
             {nav('funds', '자산개요')}
           </nav>
           <div style={{ flex: 1 }} />
-          {side('개인 페이지로', () => setMode('personal'))}
           {side('잠그기', lockNow)}
         </aside>
       )}
@@ -882,17 +882,13 @@ export default function WorkApp() {
             <h1 style={{ margin: 0, fontSize: mobile ? 20 : 27, fontWeight: 700, letterSpacing: '-.02em' }}>{title}</h1>
             {!mobile && <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 3 }}>{sub}</div>}
           </div>
-          {mobile && (
-            <button style={btn()} onClick={() => setMode('personal')}>
-              개인
-            </button>
-          )}
+          <ModeSwitch />
           <button style={btn()} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? '라이트' : '다크'}
           </button>
-          <button style={btn(chatOpen ? '' : 'solid')} onClick={() => setChatOpen(!chatOpen)}>
-            {chatOpen ? '패널 닫기' : '대화 · 알림'}
-            {!chatOpen && pendingMail > 0 && <span style={{ ...chip('#fff', RED), marginLeft: 7 }}>{pendingMail}</span>}
+          <button style={{ ...btn('solid'), borderRadius: 999 }} onClick={() => setChatOpen(true)}>
+            대화 · 알림
+            {todo > 0 && <span style={{ ...chip('#fff', RED), marginLeft: 7 }}>{todo}</span>}
           </button>
         </header>
         {mobile && (
@@ -907,12 +903,28 @@ export default function WorkApp() {
         </div>
       </main>
 
-      {chatOpen &&
-        (mobile ? (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--bg2)', paddingTop: 'env(safe-area-inset-top)' }}>{chat}</div>
-        ) : (
-          <aside style={{ width: 400, flex: 'none', borderLeft: '1px solid var(--line)', background: 'var(--bg2)' }}>{chat}</aside>
-        ))}
+      {/* 대화 · 알림 패널 — macOS 알림 센터처럼 오른쪽에서 밀려 나와 화면 위에 덮인다. 바깥을 누르면 닫힌다 */}
+      {chatOpen && <div onClick={() => setChatOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 59 }} />}
+      <aside
+        style={{
+          position: 'fixed',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 60,
+          width: mobile ? '100%' : 410,
+          paddingTop: 'env(safe-area-inset-top)',
+          background: 'color-mix(in srgb, var(--bg2) 80%, transparent)',
+          backdropFilter: 'blur(30px)',
+          WebkitBackdropFilter: 'blur(30px)',
+          borderLeft: '1px solid var(--line)',
+          boxShadow: chatOpen ? '-18px 0 50px rgba(0,0,0,.18)' : 'none',
+          transform: chatOpen ? 'none' : 'translateX(105%)',
+          transition: 'transform .28s cubic-bezier(.2,.8,.2,1)',
+        }}
+      >
+        {chat}
+      </aside>
     </div>
   )
 }
