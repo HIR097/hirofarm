@@ -422,7 +422,6 @@ function noticeTime(date, today) {
 function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
   const [open, setOpen] = useState(null)
   const [fundPick, setFundPick] = useState({})
-  const [skipping, setSkipping] = useState(null)
   const [copied, setCopied] = useState(false)
   const pending = inbox.filter((m) => !decisions[m.id])
   const decided = inbox.filter((m) => decisions[m.id])
@@ -504,20 +503,15 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
                         </option>
                       ))}
                     </select>
-                    <button style={small} onClick={() => setSkipping(skipping === m.id ? null : m.id)}>
-                      안 올림
-                    </button>
                   </div>
-                  {skipping === m.id && (
-                    <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <span style={{ fontSize: 12.5, color: 'var(--text-2)', width: '100%' }}>왜? 다음부터 걸러낼게</span>
-                      {SKIP_REASONS.map((r) => (
-                        <button key={r} style={small} onClick={() => onSkip(m, r)}>
-                          {r}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--text-2)', width: '100%' }}>안 올릴 거면 이유가 뭐야? 다음부터 걸러낼게</span>
+                    {SKIP_REASONS.map((r) => (
+                      <button key={r} style={small} onClick={() => onSkip(m, r)}>
+                        {r}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
