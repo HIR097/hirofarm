@@ -251,7 +251,9 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
   // 급한 카드 = 급함 표시(그룹장 지시 등) · 제목에 중요/긴급 · 기한이 내일까지(지난 것 포함) → 빨간 굵은 테두리·글씨, 열 맨 위
   const t = ymd(today)
   const soon = ymd(addDays(today, 1))
-  const isUrgent = (c) => (c.urgent || /중요|긴급/.test(c.title) || (c.due && c.due <= soon) ? 1 : 0)
+  // 회신 대기 카드는 내가 할 일이 없으므로 급함에서 빼고, 흐리게 해서 열 맨 아래로 보낸다
+  const isWait = (c) => (c.status === 'wait' ? 1 : 0)
+  const isUrgent = (c) => (!isWait(c) && (c.urgent || /중요|긴급/.test(c.title) || (c.due && c.due <= soon)) ? 1 : 0)
   // 공지 — 오늘 챙길 것: 주기표의 오늘 항목, 기한 지남·오늘·내일 카드, 급함 카드
   const notice = [
     ...scheduleOn(today, retired).map((s) => ({ k: s.id, tag: '오늘 · 주기', text: s.title + (s.direct ? ' — 직접 지급' : ''), red: !!s.direct })),
@@ -366,7 +368,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
         {lanes.map((lane) => {
           const list = cards
             .filter((c) => c.fund === lane.id && c.status !== 'done')
-            .sort((a, b) => isUrgent(b) - isUrgent(a) || rankOf(a) - rankOf(b) || (a.due || '9').localeCompare(b.due || '9'))
+            .sort((a, b) => isWait(a) - isWait(b) || isUrgent(b) - isUrgent(a) || rankOf(a) - rankOf(b) || (a.due || '9').localeCompare(b.due || '9'))
           return (
             <section
               key={lane.id}
@@ -435,7 +437,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         e.stopPropagation()
                         drop(lane.id, list, c)
                       }}
-                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 35 + 'ms', opacity: drag === c.id ? 0.4 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
+                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 35 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.5 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
                     >
                       <div
                         style={{ fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, }}
@@ -1502,7 +1504,7 @@ export default function WorkApp() {
         </div>
       </main>
 
-      <style>{`@keyframes hyUp{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+      <style>{`@keyframes hyUp{from{opacity:0;transform:translateY(16px) scale(.97)}}
 @keyframes hyPop{0%{opacity:0;transform:scale(.88)}60%{opacity:1;transform:scale(1.035)}100%{transform:none}}
 .hy-in{animation:hyUp .42s cubic-bezier(.2,.8,.2,1) backwards}
 .hy-pop{animation:hyPop .32s cubic-bezier(.2,.9,.3,1.1) backwards}
