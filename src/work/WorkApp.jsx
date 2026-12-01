@@ -695,7 +695,16 @@ function buildChat(today, cards, answers, pendingMail, retired = {}) {
   }
   // 오늘
   for (const s of scheduleOn(today, retired)) {
-    ask(`${s.id}@${t}`, `오늘 ${s.title} ${s.direct ? '— 지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건이야. 지급했어?' : '하는 날이야. 했어?'}`, ...verb(s), { sid: s.id })
+    ask(`${s.id}@${t}`, `오늘 ${s.title} ${s.direct ? '— 지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건이야. 지급했어?' : '하는 날이야. 했어?'}${s.note ? '\n· ' + s.note : ''}`, ...verb(s), { sid: s.id })
+  }
+  // 기한 전부터 챙기는 주기 업무 (예: 자산운용보고서 — 15일까지인데 10일부터 매일 묻는다). 보냈다고 하면 기한일 질문까지 같이 닫힌다
+  for (const s of DATA.schedule) {
+    const mo = today.getMonth() + 1
+    const d = today.getDate()
+    if (!s.from || retired[s.id] || (s.months.length && !s.months.includes(mo)) || d < s.from || d >= s.day) continue
+    const dueKey = `${s.id}@${ymd(new Date(today.getFullYear(), mo - 1, s.day))}`
+    if (answers[dueKey] === 'yes') continue
+    ask(`early:${s.id}@${t}`, `${s.title} — ${s.day}일까지야 (D-${s.day - d}). 보냈어?${s.note ? '\n· ' + s.note : ''}`, '보냈어', '아직', { sid: s.id, alias: dueKey })
   }
   for (const c of cards) {
     if (c.status !== 'done' && c.due === t) ask(`${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 오늘까지야. 끝냈어?`, '끝냈어', '아직', { card: c.id })
@@ -1186,6 +1195,8 @@ export default function WorkApp() {
     change((s) => {
       const answers = { ...s.answers }
       if (v) answers[m.key] = v
+      // 기한 전에 미리 '보냈어' 라고 한 주기 업무는 기한일 질문도 같이 닫는다
+      if (m.alias && v === 'yes') answers[m.alias] = 'yes'
       else delete answers[m.key]
       // "끝냈어" 라고 답한 카드는 업무현황에서도 완료로 바꾼다
       const status = m.card && v === 'yes' ? { ...s.status, [m.card]: 'done' } : s.status
