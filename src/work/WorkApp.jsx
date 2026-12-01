@@ -215,7 +215,6 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
   const [adding, setAdding] = useState(null) // 새 카드를 넣을 펀드 열 id
   const [filter, setFilter] = useState('all')
   const [open, setOpen] = useState(null)
-  const [showDone, setShowDone] = useState(false)
   const t = ymd(today)
   const live = cards.filter((c) => c.status !== 'done')
   const stats = [
@@ -254,10 +253,6 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
         <button style={{ ...btn('solid'), borderRadius: 999, padding: '6px 13px', fontSize: 12.5 }} onClick={() => setAdding(filter === 'all' ? 'common' : filter)}>
           + 새 카드
         </button>
-        <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
-          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-          완료 보기
-        </label>
       </div>
 
       {adding && (
@@ -277,7 +272,7 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 16, alignItems: 'start' }}>
         {lanes.map((lane) => {
           const list = cards
-            .filter((c) => c.fund === lane.id && (showDone || c.status !== 'done'))
+            .filter((c) => c.fund === lane.id && c.status !== 'done')
             .sort((a, b) => (a.due || '9') .localeCompare(b.due || '9'))
           return (
             <section key={lane.id} style={{ background: 'var(--bg2)', border: '1px solid var(--line)', borderRadius: 18, padding: 12 }}>
@@ -699,7 +694,7 @@ async function askAI(talk, context) {
   return { text, calls }
 }
 
-function Chat({ today, setToday, cards, inbox, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire, onAct }) {
+function Chat({ today, setToday, cards, history, inbox, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire, onAct }) {
   const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired), [today, cards, answers, pendingMail, retired])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -733,6 +728,8 @@ function Chat({ today, setToday, cards, inbox, answers, onAnswer, pendingMail, o
       ...Array.from({ length: 32 }, (_, i) => addDays(today, i)).flatMap((d) => scheduleOn(d, retired).map((s) => `- (id ${s.id}) ${ymd(d)}(${DOW[d.getDay()]}) ${s.title}${s.direct ? ' — 직접 지급' : ''}`)),
       '오늘 물어본 것과 답:',
       ...msgs.filter((m) => m.key).map((m) => `- ${m.ask} → ${answers[m.key] === 'yes' ? m.yes : answers[m.key] === 'no' ? m.no : '답 안 함'}`),
+      '끝난 업무 기록 (화면에는 안 보임):',
+      ...history,
       '판단 기다리는 메일:',
       ...inbox.slice(0, 30).map((m) => `- [${LANE[m.fund]}] ${m.subject} — ${m.gist}`),
     ].join('\n')
@@ -975,6 +972,14 @@ export default function WorkApp() {
     () => [...DATA.board, ...st.added].filter((c) => !st.removed?.[c.id]).map((c) => ({ ...c, ...st.edits?.[c.id], status: st.status[c.id] || c.status })),
     [st.status, st.added, st.removed, st.edits],
   )
+  // 끝냈거나 삭제한 업무의 짧은 기록 — 최근 80건
+  const history = [
+    ...cards.filter((c) => c.status === 'done').map((c) => [st.doneAt?.[c.id] || '', `- (id ${c.id}) [${LANE[c.fund]}] ${c.title} — 완료 ${st.doneAt?.[c.id] || '날짜 모름'}`]),
+    ...Object.values(st.removed || {}).filter((r) => r?.title).map((r) => [r.t, `- [${LANE[r.fund] || ''}] ${r.title} — 삭제 ${r.t}`]),
+  ]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 80)
+    .map((x) => x[1])
   const pendingMail = inbox.filter((m) => !st.inbox[m.id]).length
   // 아직 알림 패널에서 못 본 새 메일 — 버튼이 깜빡이고 탭 제목이 바뀐다
   const unseen = inbox.filter((m) => !st.inbox[m.id] && !st.seen?.[m.id])
@@ -997,7 +1002,9 @@ export default function WorkApp() {
   }, [unseen.length, chatOpen, panel])
   // 버튼 배지 = 답 안 한 질문 + 판단 기다리는 메일
   const todo = pendingMail + buildChat(today, cards, st.answers, 0, st.retired).filter((m) => m.key && !st.answers[m.key]).length
-  const setStatus = (id, status) => change((s) => ({ ...s, status: { ...s.status, [id]: status } }))
+  // 완료한 카드는 화면에서 사라지고, 언제 끝냈는지만 남긴다 (AI 가 나중에 물으면 답할 수 있게)
+  const setStatus = (id, status) =>
+    change((s) => ({ ...s, status: { ...s.status, [id]: status }, doneAt: status === 'done' ? { ...s.doneAt, [id]: ymd(new Date()) } : s.doneAt }))
 
   const addFromMail = (m, fund) =>
     change((s) => ({
@@ -1012,7 +1019,11 @@ export default function WorkApp() {
       delete inbox[m.id]
       return { ...s, inbox, added: s.added.filter((c) => c.id !== 'a_' + m.id) }
     })
-  const removeCard = (id) => change((s) => ({ ...s, removed: { ...s.removed, [id]: true } }))
+  // 삭제한 카드는 제목·펀드·날짜만 남긴다
+  const removeCard = (id) => {
+    const c = cards.find((x) => x.id === id)
+    change((s) => ({ ...s, removed: { ...s.removed, [id]: { t: ymd(new Date()), title: c?.title || '', fund: c?.fund || '' } } }))
+  }
   // AI 가 요청한 동작. 바로 해도 되는 건 하고, 삭제·주기 제외는 확인 창에 올린다. 한 일을 문장으로 돌려준다.
   const act = (name, a) => {
     const card = cards.find((c) => c.id === a.card_id)
@@ -1049,7 +1060,8 @@ export default function WorkApp() {
       else delete answers[m.key]
       // "끝냈어" 라고 답한 카드는 업무현황에서도 완료로 바꾼다
       const status = m.card && v === 'yes' ? { ...s.status, [m.card]: 'done' } : s.status
-      return { ...s, answers, status }
+      const doneAt = m.card && v === 'yes' ? { ...s.doneAt, [m.card]: ymd(new Date()) } : s.doneAt
+      return { ...s, answers, status, doneAt }
     })
 
   const [, title, sub] = TABS.find((x) => x[0] === tab)
@@ -1104,7 +1116,7 @@ export default function WorkApp() {
         </button>
       </div>
       {panel === 'chat' ? (
-        <Chat today={today} setToday={setToday} cards={cards} inbox={inbox} onAct={act} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
+        <Chat today={today} setToday={setToday} cards={cards} history={history} inbox={inbox} onAct={act} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
       ) : (
         <Notices today={today} inbox={inbox} decisions={st.inbox} onAdd={addFromMail} onSkip={skipMail} onUndo={undoMail} />
       )}
