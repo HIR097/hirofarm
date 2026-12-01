@@ -178,7 +178,7 @@ function NextAction({ item, compact }) {
 // ── 업무현황 ─────────────────────────────────────────────────
 // 카드 수정 폼 — 제목·메모(한 줄에 하나)·기한·펀드
 function CardEditor({ card, onSave, onCancel }) {
-  const [f, setF] = useState({ title: card.title, notes: (card.notes || []).join('\n'), due: card.due || '', fund: card.fund })
+  const [f, setF] = useState({ title: card.title, notes: (card.notes || []).join('\n'), due: card.due || '', fund: card.fund, urgent: !!card.urgent })
   const field = { width: '100%', border: '1px solid var(--line)', background: 'var(--surface2)', color: 'var(--text)', borderRadius: 9, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit', lineHeight: 1.5, outline: 'none', resize: 'vertical' }
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
@@ -195,13 +195,17 @@ function CardEditor({ card, onSave, onCancel }) {
           ))}
         </select>
       </div>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+        <label style={{ flex: 1, display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, color: f.urgent ? RED : 'var(--text-2)', fontWeight: f.urgent ? 700 : 500, cursor: 'pointer' }}>
+          <input type="checkbox" checked={f.urgent} onChange={(e) => setF({ ...f, urgent: e.target.checked })} />
+          급함 (그룹장 지시 등)
+        </label>
         <button style={{ ...btn(), padding: '5px 12px' }} onClick={onCancel}>
           취소
         </button>
         <button
           style={{ ...btn('solid'), padding: '5px 12px' }}
-          onClick={() => f.title.trim() && onSave({ title: f.title.trim(), notes: f.notes.split('\n').map((n) => n.trim()).filter(Boolean), due: f.due || null, fund: f.fund })}
+          onClick={() => f.title.trim() && onSave({ title: f.title.trim(), notes: f.notes.split('\n').map((n) => n.trim()).filter(Boolean), due: f.due || null, fund: f.fund, urgent: f.urgent })}
         >
           저장
         </button>
@@ -224,6 +228,9 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
     ['7일 내 기한', live.filter((c) => c.due && c.due >= t && c.due <= ymd(addDays(today, 7))).length, BLUE],
     ['회신 대기', live.filter((c) => c.status === 'wait').length, AMBER],
   ]
+  // 급한 카드 = 급함 표시(그룹장 지시 등)이거나 기한이 내일까지(지난 것 포함) → 빨간 굵은 테두리, 열 맨 위
+  const soon = ymd(addDays(today, 1))
+  const isUrgent = (c) => (c.urgent || (c.due && c.due <= soon) ? 1 : 0)
   const lanes = DATA.lanes.filter((l) => (filter === 'all' ? cards.some((c) => c.fund === l.id) : l.id === filter))
 
   return (
@@ -301,7 +308,7 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
         {lanes.map((lane) => {
           const list = cards
             .filter((c) => c.fund === lane.id && c.status !== 'done')
-            .sort((a, b) => (a.due || '9') .localeCompare(b.due || '9'))
+            .sort((a, b) => isUrgent(b) - isUrgent(a) || (a.due || '9').localeCompare(b.due || '9'))
           return (
             <section key={lane.id} style={{ background: 'var(--bg2)', border: '1px solid var(--line)', borderRadius: 18, padding: 12 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '2px 6px 10px' }}>
@@ -329,7 +336,7 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
                       />
                     )
                   return (
-                    <div key={c.id} style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', opacity: c.status === 'done' ? 0.55 : 1 }}>
+                    <div key={c.id} style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null) }}>
                       <div
                         onClick={() => setEditing(c.id)}
                         title="눌러서 수정"
@@ -356,6 +363,7 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
                           {s.label}
                         </button>
                         {c.status !== 'done' && <DueChip due={c.due} today={today} />}
+                        {c.urgent && <span style={chip('#fff', RED)}>급함</span>}
                         {c.fromMail && <span style={chip('var(--text-3)', 'transparent')}>메일에서</span>}
                         <div style={{ flex: 1 }} />
                         <button onClick={() => onDelete(c)} title="카드 삭제" style={{ ...btn(), padding: '3px 8px', fontSize: 12, border: 0, background: 'transparent', color: 'var(--text-3)' }}>
@@ -653,7 +661,7 @@ const AI_TOOLS = [
   {
     name: 'add_card',
     description: '업무현황에 새 카드를 추가한다.',
-    input_schema: { type: 'object', properties: { fund: { type: 'string', description: '펀드 열 id' }, title: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD, 기한이 있을 때만' }, notes: { type: 'array', items: { type: 'string' } } }, required: ['fund', 'title'] },
+    input_schema: { type: 'object', properties: { fund: { type: 'string', description: '펀드 열 id' }, title: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD, 기한이 있을 때만' }, urgent: { type: 'boolean', description: '그룹장 지시 등 급한 일이면 true' }, notes: { type: 'array', items: { type: 'string' } } }, required: ['fund', 'title'] },
   },
   {
     name: 'delete_card',
@@ -1055,7 +1063,7 @@ export default function WorkApp() {
     }
     if (name === 'add_card' && LANE[a.fund] && a.title) {
       const id = 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
-      change((s) => ({ ...s, added: [...s.added, { id, fund: a.fund, title: a.title, due: /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : undefined, notes: Array.isArray(a.notes) ? a.notes : [], status: 'todo' }] }))
+      change((s) => ({ ...s, added: [...s.added, { id, fund: a.fund, title: a.title, due: /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : undefined, notes: Array.isArray(a.notes) ? a.notes : [], urgent: !!a.urgent, status: 'todo' }] }))
       return `[${LANE[a.fund]}] 「${a.title}」 추가`
     }
     if (name === 'delete_card' && card) {
