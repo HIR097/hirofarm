@@ -214,20 +214,47 @@ function CardEditor({ card, onSave, onCancel }) {
   )
 }
 
-function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
+function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd }) {
   const [editing, setEditing] = useState(null)
   const [adding, setAdding] = useState(null) // 새 카드를 넣을 펀드 열 id
   const [picking, setPicking] = useState(false) // 오른쪽 아래 + 를 눌러 펀드를 고르는 중
   const [filter, setFilter] = useState('all')
   const [open, setOpen] = useState(null)
   const live = cards.filter((c) => c.status !== 'done')
-  // 급한 카드 = 급함 표시(그룹장 지시 등)이거나 기한이 내일까지(지난 것 포함) → 빨간 굵은 테두리, 열 맨 위
+  // 급한 카드 = 급함 표시(그룹장 지시 등) · 제목에 중요/긴급 · 기한이 내일까지(지난 것 포함) → 빨간 굵은 테두리·글씨, 열 맨 위
+  const t = ymd(today)
   const soon = ymd(addDays(today, 1))
-  const isUrgent = (c) => (c.urgent || (c.due && c.due <= soon) ? 1 : 0)
+  const isUrgent = (c) => (c.urgent || /중요|긴급/.test(c.title) || (c.due && c.due <= soon) ? 1 : 0)
+  // 공지 — 오늘 챙길 것: 주기표의 오늘 항목, 기한 지남·오늘·내일 카드, 급함 카드
+  const notice = [
+    ...scheduleOn(today, retired).map((s) => ({ k: s.id, tag: '오늘 · 주기', text: s.title + (s.direct ? ' — 직접 지급' : ''), red: !!s.direct })),
+    ...live
+      .filter(isUrgent)
+      .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))
+      .map((c) => ({
+        k: c.id,
+        tag: !c.due || c.due > soon ? '급함' : c.due < t ? `기한 지남 ${md(fromYmd(c.due))}` : c.due === t ? '오늘까지' : '내일까지',
+        text: `[${LANE[c.fund]}] ${c.title}`,
+        red: true,
+      })),
+  ]
   const lanes = DATA.lanes.filter((l) => (filter === 'all' ? cards.some((c) => c.fund === l.id) : l.id === filter))
 
   return (
     <div>
+      <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: notice.length ? 8 : 0 }}>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>오늘 할 일</span>
+          <span style={{ font: `600 11px ${MONO}`, color: 'var(--text-3)' }}>{md(today)}</span>
+          {!notice.length && <span style={{ fontSize: 13, color: 'var(--text-2)' }}>오늘·내일 기한이거나 급한 건이 없어.</span>}
+        </div>
+        {notice.map((n) => (
+          <div key={n.k} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '4px 0', fontSize: 13.5, lineHeight: 1.45 }}>
+            <span style={{ ...chip(n.red ? RED : 'var(--text-2)', n.red ? 'rgba(229,72,77,.13)' : 'var(--surface2)'), flex: 'none' }}>{n.tag}</span>
+            <span style={{ fontWeight: n.red ? 700 : 500, color: n.red ? RED : 'var(--text)' }}>{n.text}</span>
+          </div>
+        ))}
+      </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, margin: '2px 0 14px', alignItems: 'center' }}>
         {[{ id: 'all', label: '전체' }, ...DATA.lanes.filter((l) => cards.some((c) => c.fund === l.id))].map((l) => (
           <button
@@ -324,7 +351,7 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
                       <div
                         onClick={() => setEditing(c.id)}
                         title="눌러서 수정"
-                        style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.45, cursor: 'text', textDecoration: c.status === 'done' ? 'line-through' : 'none' }}
+                        style={{ fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, cursor: 'text' }}
                       >
                         {c.title}
                       </div>
@@ -1247,7 +1274,7 @@ export default function WorkApp() {
           </nav>
         )}
         <div style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(32px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
-          {tab === 'board' && <Board cards={cards} today={today} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: patch } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
+          {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: patch } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
           {tab === 'funds' && <Funds mobile={mobile} />}
         </div>
       </main>
