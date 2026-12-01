@@ -250,7 +250,7 @@ function CardEditor({ card, onSave, onCancel }) {
   )
 }
 
-function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove }) {
+function Board({ cards, today, retired, quest, hud, onCycle, onDelete, onEdit, onAdd, onMove }) {
   const [drag, setDrag] = useState(null) // 끌고 있는 카드 id
   const [over, setOver] = useState(null) // 놓으려는 자리 (카드 id 또는 'lane:열id')
   const [editing, setEditing] = useState(null)
@@ -300,6 +300,36 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
 .hy-card .hy-act{opacity:0;transition:opacity .15s}
 .hy-card:hover .hy-act{opacity:1}
 @media (hover:none){.hy-card .hy-act{opacity:1}}`}</style>
+      {/* 퀘스트 스킨 — 레벨·경험치·오늘 클리어 현황 */}
+      {quest && (
+        <div className="hy-in" style={{ display: 'flex', gap: 18, alignItems: 'center', padding: '16px 20px', marginBottom: 14, borderRadius: 20, background: 'var(--surface)', border: '2px solid var(--line)', boxShadow: '0 5px 0 var(--line)' }}>
+          <Hiro size={62} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+              <span style={{ fontSize: 20, fontWeight: 900 }}>Lv.{hud.level} 하윤</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-2)' }}>
+                {hud.xp % 100} / 100 XP
+              </span>
+            </div>
+            <div style={{ height: 14, marginTop: 8, borderRadius: 999, background: 'var(--surface2)', overflow: 'hidden' }}>
+              <div style={{ width: `${hud.xp % 100}%`, height: '100%', borderRadius: 999, background: 'var(--accent)', transition: 'width .6s cubic-bezier(.2,.8,.2,1)' }} />
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 7, fontWeight: 600 }}>
+              {notice.length ? `히로: 오늘 긴급 퀘스트가 ${notice.length}개야. 위에서부터 깨자!` : '히로: 오늘은 급한 퀘스트가 없어. 여유 있게 가자.'}
+            </div>
+          </div>
+          {[
+            ['오늘 클리어', hud.today],
+            ['남은 퀘스트', live.length],
+            ['긴급', live.filter(isUrgent).length],
+          ].map(([k, v]) => (
+            <div key={k} style={{ textAlign: 'center', minWidth: 74 }}>
+              <div style={{ fontSize: 26, fontWeight: 900, color: k === '긴급' && v ? RED : 'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-3)' }}>{k}</div>
+            </div>
+          ))}
+        </div>
+      )}
       {/* 공지 + 펀드 필터는 스크롤해도 위에 붙어 있다 */}
       <div style={{ position: 'sticky', top: -6, zIndex: 20, background: 'var(--bg)', margin: '0 -6px', padding: '6px 6px 2px' }}>
       <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14, maxHeight: 190, overflowY: 'auto' }}>
@@ -397,7 +427,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
               style={{ minHeight: 90, borderRadius: 10, outline: over === 'lane:' + lane.id ? '1.5px dashed var(--accent)' : 'none', outlineOffset: 4 }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 2px 9px', borderBottom: '2px solid var(--text)' }}>
-                <span style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.02em' }}>{lane.label}</span>
+                <span style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.02em' }}>{quest ? '⚑ ' : ''}{lane.label}</span>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-3)', flex: 1 }}>{list.length}</span>
                 <button onClick={() => setAdding(lane.id)} title="이 펀드에 새 카드" style={{ border: 0, background: 'transparent', color: 'var(--text-3)', fontSize: 19, lineHeight: 1, cursor: 'pointer', padding: '0 4px', fontFamily: 'inherit' }}>
                   +
@@ -450,7 +480,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         e.stopPropagation()
                         drop(lane.id, list, c)
                       }}
-                      style={{ position: 'relative', padding: '12px 13px', borderRadius: 12, border: isUrgent(c) ? `2px solid ${RED}` : '1px solid var(--line)', background: 'var(--surface)', boxShadow: '0 1px 2px rgba(20,25,50,.05)', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 30 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.45 : 1, ...(over === c.id && drag !== c.id ? { boxShadow: `0 -2px 0 ${BLUE}` } : null) }}
+                      style={{ position: 'relative', padding: '12px 13px', borderRadius: quest ? 16 : 12, border: isUrgent(c) ? `2px solid ${RED}` : quest ? '2px solid var(--line)' : '1px solid var(--line)', background: 'var(--surface)', boxShadow: quest ? `0 4px 0 ${isUrgent(c) ? RED : 'var(--line)'}` : '0 1px 2px rgba(20,25,50,.05)', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 30 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.45 : 1, ...(over === c.id && drag !== c.id ? { boxShadow: `0 -2px 0 ${BLUE}` } : null) }}
                     >
                       <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
                         <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
@@ -478,8 +508,14 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                       {(
                       <div style={{ display: 'flex', gap: 8, margin: '9px 44px 0 0', alignItems: 'center', fontSize: 12 }}>
                         <button onClick={() => onCycle(c.id, NEXT_STATUS[c.status])} title="누르면 할 일 → 회신 대기 → 완료 순으로 바뀝니다" style={{ ...chip(isWait(c) ? 'var(--text-2)' : 'var(--accent)', isWait(c) ? 'var(--surface2)' : 'color-mix(in srgb, var(--accent) 10%, transparent)'), border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
-                          {s.label}
+                          {quest ? { todo: '진행 중', wait: '대기 중', done: '클리어' }[c.status] : s.label}
                         </button>
+                        {quest && <span style={{ fontWeight: 800, color: isUrgent(c) ? RED : 'var(--accent)' }}>{isUrgent(c) ? '긴급 퀘스트 · +30 XP' : '+20 XP'}</span>}
+                        {quest && !isWait(c) && (
+                          <button onClick={() => onCycle(c.id, 'done')} style={{ border: 0, borderRadius: 8, padding: '3px 10px', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-text)', boxShadow: '0 2px 0 rgba(0,0,0,.2)' }}>
+                            클리어!
+                          </button>
+                        )}
                         {c.urgent && <span style={{ color: RED, fontWeight: 800 }}>급함</span>}
                         {c.fromMail && <span style={{ color: 'var(--text-3)' }}>메일에서</span>}
                         <div style={{ flex: 1 }} />
@@ -1120,6 +1156,17 @@ export default function WorkApp() {
     touched.current = true
     setSt(fn)
   }
+  // 잘못 눌렀을 때 — 방금 한 일을 한 번 되돌릴 수 있게 직전 상태를 잡아 두고 아래에 알림을 띄운다
+  const [undo, setUndo] = useState(null) // { text, prev }
+  const changeU = (text, fn) => {
+    setUndo({ text, prev: st, at: Date.now() })
+    change(fn)
+  }
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => setUndo(null), 8000)
+    return () => clearTimeout(t)
+  }, [undo])
   const [synced, setSynced] = useState(sync.isConfigured() && sync.isLoggedIn())
 
   // 기기 간 동기화 — 개인 페이지와 같은 Supabase 로그인. 들어올 때와 1분마다 받아오고, 바꾸면 바로 올린다.
@@ -1190,6 +1237,8 @@ export default function WorkApp() {
   const needs = [...(DATA.needs || []), ...(st.needs || [])]
   const needsLeft = needs.filter((n) => !st.needDone?.[n.id]).length
   const [confirms, setConfirms] = useState([])
+  // 디자인 스킨 — basic(엑셀+토스형) / quest(퀘스트 게임형, 비교용)
+  const [skin, setSkin] = useLocalStorage('hy_work_skin', 'basic')
   const askConfirm = (text, yes, run) => setConfirms((q) => [...q, { text, yes, run }])
 
   const cards = useMemo(
@@ -1204,6 +1253,10 @@ export default function WorkApp() {
     .sort((a, b) => b[0].localeCompare(a[0]))
     .slice(0, 80)
     .map((x) => x[1])
+  // 퀘스트 스킨용 경험치 — 완료한 카드 20XP, 대화창에서 '했어' 라고 답한 확인 5XP
+  const doneDays = Object.values(st.doneAt || {})
+  const hudXp = doneDays.length * 20 + Object.values(st.answers || {}).filter((v) => v === 'yes').length * 5
+  const hud = { xp: hudXp, level: Math.floor(hudXp / 100) + 1, today: doneDays.filter((d) => d === ymd(new Date())).length }
   const pendingMail = inbox.filter((m) => !st.inbox[m.id]).length
   // 아직 알림 패널에서 못 본 새 메일 — 버튼이 깜빡이고 탭 제목이 바뀐다
   const unseen = inbox.filter((m) => !st.inbox[m.id] && !st.seen?.[m.id])
@@ -1228,10 +1281,10 @@ export default function WorkApp() {
   const todo = pendingMail + buildChat(today, cards, st.answers, 0, st.retired, [], st.mute).filter((m) => m.key && !st.answers[m.key]).length
   // 완료한 카드는 화면에서 사라지고, 언제 끝냈는지만 남긴다 (AI 가 나중에 물으면 답할 수 있게)
   const setStatus = (id, status) =>
-    change((s) => ({ ...s, status: { ...s.status, [id]: status }, doneAt: status === 'done' ? { ...s.doneAt, [id]: ymd(new Date()) } : s.doneAt }))
+    changeU(`「${cards.find((c) => c.id === id)?.title || ''}」 → ${STATUS[status].label}${status === 'done' ? ' (화면에서 사라짐)' : ''}`, (s) => ({ ...s, status: { ...s.status, [id]: status }, doneAt: status === 'done' ? { ...s.doneAt, [id]: ymd(new Date()) } : s.doneAt }))
 
   const addFromMail = (m, fund, urgent) =>
-    change((s) => ({
+    changeU(`메일 「${m.subject}」 → ${LANE[fund]}에 올림`, (s) => ({
       ...s,
       inbox: { ...s.inbox, [m.id]: { d: 'add', fund } },
       ...(m.cardId
@@ -1242,7 +1295,7 @@ export default function WorkApp() {
           }
         : { added: [...s.added, { id: 'a_' + m.id, fund, status: 'todo', fromMail: true, ...m.card, ...(urgent == null ? null : { urgent }), next: m.next, draft: m.draft, attach: m.attach }] }),
     }))
-  const skipMail = (m, reason) => change((s) => ({ ...s, inbox: { ...s.inbox, [m.id]: { d: 'skip', reason } } }))
+  const skipMail = (m, reason) => changeU(`메일 「${m.subject}」 안 올림`, (s) => ({ ...s, inbox: { ...s.inbox, [m.id]: { d: 'skip', reason } } }))
   const undoMail = (m) =>
     change((s) => {
       const inbox = { ...s.inbox }
@@ -1252,7 +1305,7 @@ export default function WorkApp() {
   // 삭제한 카드는 제목·펀드·날짜만 남긴다
   const removeCard = (id) => {
     const c = cards.find((x) => x.id === id)
-    change((s) => ({ ...s, removed: { ...s.removed, [id]: { t: ymd(new Date()), title: c?.title || '', fund: c?.fund || '' } } }))
+    changeU(`「${c?.title || ''}」 삭제함`, (s) => ({ ...s, removed: { ...s.removed, [id]: { t: ymd(new Date()), title: c?.title || '', fund: c?.fund || '' } } }))
   }
   // AI 가 요청한 동작. 바로 해도 되는 건 하고, 삭제·주기 제외는 확인 창에 올린다. 한 일을 문장으로 돌려준다.
   const act = (name, a) => {
@@ -1296,7 +1349,7 @@ export default function WorkApp() {
     }
     return null
   }
-  const retire = (sid, on) => change((s) => ({ ...s, retired: { ...s.retired, [sid]: on } }))
+  const retire = (sid, on) => changeU(on ? '주기 업무를 뺐어' : '주기 업무를 되살렸어', (s) => ({ ...s, retired: { ...s.retired, [sid]: on } }))
   const answer = (m, v) =>
     change((s) => {
       const answers = { ...s.answers }
@@ -1414,6 +1467,8 @@ export default function WorkApp() {
         // 이지스 남색을 강조색으로, 급함은 버건디. 바탕은 토스처럼 밝은 회색 위 흰 면
         ...(theme === 'dark'
           ? { '--accent': '#a9b6ea', '--accent-text': '#0e1124', '--urgent': '#f0739a', '--urgent-bg': 'rgba(240,115,154,.13)' }
+          : skin === 'quest'
+          ? { '--accent': '#f47b16', '--accent-text': '#ffffff', '--urgent': '#e5383b', '--urgent-bg': 'rgba(229,56,59,.08)', '--bg': '#fff8ef', '--bg2': '#fffdf9', '--line': '#f1e3d0', '--text': '#3b2a1a', '--text-2': '#8a7560', '--text-3': '#c4b29d' }
           : { '--accent': '#2D375A', '--accent-text': '#ffffff', '--urgent': '#8C1D40', '--urgent-bg': 'rgba(140,29,64,.07)', '--bg': '#f2f4f6', '--bg2': '#f7f8fa', '--line': '#e5e8eb', '--text': '#191f28', '--text-2': '#6b7684', '--text-3': '#aeb5bc' }),
         // 엑셀처럼 한 화면에 많이 보이게 전체를 줄인다 (모바일은 그대로)
         zoom: mobile ? 1 : 0.84,
@@ -1453,6 +1508,7 @@ export default function WorkApp() {
           </nav>
           <div style={{ flex: 1 }} />
           <div style={{ padding: '4px 13px', fontSize: 11.5, color: 'var(--text-3)' }}>{synced ? '기기 간 동기화 켜짐' : '동기화 꺼짐 — 개인 페이지 설정에서 로그인'}</div>
+          {side(skin === 'quest' ? '디자인: 퀘스트 → 기본으로' : '디자인: 기본 → 퀘스트로', () => setSkin(skin === 'quest' ? 'basic' : 'quest'))}
           {side('잠그기', lockNow)}
           </div>
         </aside>
@@ -1518,7 +1574,7 @@ export default function WorkApp() {
           </nav>
         )}
         <div key={tab} className="hy-in" style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(32px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
-          {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} onMove={(laneId, ids) => change((s) => ({ ...s, edits: { ...s.edits, ...Object.fromEntries(ids.map((id, i) => [id, { ...s.edits?.[id], fund: laneId, rank: i }])) } }))} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: { ...s.edits?.[id], ...patch } } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
+          {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} quest={skin === 'quest'} hud={hud} onMove={(laneId, ids) => change((s) => ({ ...s, edits: { ...s.edits, ...Object.fromEntries(ids.map((id, i) => [id, { ...s.edits?.[id], fund: laneId, rank: i }])) } }))} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: { ...s.edits?.[id], ...patch } } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
           {tab === 'funds' && <Funds mobile={mobile} />}
         </div>
       </main>
@@ -1583,6 +1639,21 @@ export default function WorkApp() {
               </table>
             </div>
           </div>
+        </div>
+      )}
+      {undo && (
+        <div className="hy-pop" style={{ position: 'fixed', left: '50%', bottom: 28, transform: 'translateX(-50%)', zIndex: 80, display: 'flex', gap: 14, alignItems: 'center', maxWidth: 'min(640px, 86%)', padding: '11px 12px 11px 18px', borderRadius: 14, background: 'var(--text)', color: 'var(--bg)', boxShadow: '0 12px 30px rgba(0,0,0,.3)', fontSize: 13.5 }}>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{undo.text}</span>
+          <button
+            style={{ border: 0, borderRadius: 9, padding: '6px 13px', fontFamily: 'inherit', fontSize: 13, fontWeight: 800, cursor: 'pointer', background: 'var(--bg)', color: 'var(--text)' }}
+            onClick={() => {
+              touched.current = true
+              setSt(undo.prev)
+              setUndo(null)
+            }}
+          >
+            되돌리기
+          </button>
         </div>
       )}
       {confirms.length > 0 && (
