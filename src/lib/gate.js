@@ -160,7 +160,7 @@ function showKeypad() {
       '<div class="hygate-left">' +
       '<p class="hygate-q">어디로 들어갈까요?</p>' +
       '<button class="hygate-mode" data-mode="personal"><b>개인</b><span>운동 · 식단 · 마음</span></button>' +
-      '<button class="hygate-mode" data-mode="work"><b>기업</b><span>펀드 업무현황 · 자산개요</span></button>' +
+      '<button class="hygate-mode" data-mode="work"><b style="letter-spacing:.06em">IGIS</b><span>펀드 업무현황 · 자산개요</span></button>' +
       '</div>' +
       '<div class="hygate-right">' +
       '<div class="hygate-lock">' + LOCK_SVG + '</div>' +
@@ -189,7 +189,7 @@ function showKeypad() {
         /* ignore */
       }
       modeBtns.forEach((b) => b.classList.toggle('on', b.dataset.mode === mode))
-      title.textContent = '히로팜 · ' + (mode === 'work' ? '기업' : '개인')
+      title.textContent = '히로팜 · ' + (mode === 'work' ? 'IGIS' : '개인')
     }
     pickMode(getMode())
     modeBtns.forEach((b) => b.addEventListener('click', () => !busy && pickMode(b.dataset.mode)))

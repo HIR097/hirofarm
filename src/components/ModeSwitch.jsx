@@ -11,7 +11,8 @@ export default function ModeSwitch() {
         borderRadius: 999,
         padding: '7px 14px',
         fontSize: 13,
-        fontWeight: 600,
+        fontWeight: 700,
+        letterSpacing: key === 'work' ? '.06em' : 0,
         fontFamily: 'inherit',
         cursor: mode === key ? 'default' : 'pointer',
         background: mode === key ? 'var(--accent)' : 'transparent',
@@ -24,7 +25,7 @@ export default function ModeSwitch() {
   return (
     <div style={{ display: 'flex', flex: 'none', padding: 3, borderRadius: 999, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow)' }}>
       {item('personal', '개인')}
-      {item('work', '기업')}
+      {item('work', 'IGIS')}
     </div>
   )
 }
