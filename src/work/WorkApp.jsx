@@ -644,6 +644,11 @@ const AI_TOOLS = [
     input_schema: { type: 'object', properties: { card_id: { type: 'string' } }, required: ['card_id'] },
   },
   {
+    name: 'answer_question',
+    description: '답장 대상 질문에 했는지 여부를 기록한다. yes 는 했다/지급했다/준비됐다, no 는 아직.',
+    input_schema: { type: 'object', properties: { key: { type: 'string', description: '답장 대상 질문의 key' }, answer: { type: 'string', enum: ['yes', 'no'] } }, required: ['key', 'answer'] },
+  },
+  {
     name: 'retire_schedule',
     description: '매각·종결 등으로 없어진 주기 업무를 주기표에서 빼 다시 묻지 않게 한다. 사용자가 확인 창에서 눌러야 반영된다.',
     input_schema: { type: 'object', properties: { schedule_id: { type: 'string' } }, required: ['schedule_id'] },
@@ -671,10 +676,11 @@ async function askAI(talk, context) {
         '아래 [현황]에 있는 사실만 근거로 답하고, 거기 없는 건 모른다고 해. 기한·금액·이름을 지어내지 마. ' +
         '기한이 지났거나 가까운 일, 하윤이 직접 지급해야 하는 건(지엘가산메트로는 수탁은행이 없는 SPC라 직접 지급)을 먼저 챙겨. ' +
         '하윤이 카드 상태 변경·추가·삭제나 주기 업무를 없애 달라고 하면 도구를 써서 처리해. id 는 [현황]의 (id …) 를 그대로 쓰고, 어느 건인지 애매하면 도구를 쓰지 말고 되물어. ' +
+        '메시지가 [답장 대상 질문 …] 으로 시작하면 그 질문 하나에 대한 답이야. 했다/아직이면 answer_question, 매각·종결로 이제 없는 주기 업무라고 하면 retire_schedule, 카드 얘기면 set_status 등으로 그 건만 처리해. ' +
         '삭제와 주기 업무 제외는 하윤이 확인 창에서 한 번 더 눌러야 실제로 반영돼. ' +
         '마크다운 기호(#, *, 표)는 쓰지 말고 필요하면 줄바꿈과 "· " 로만 나열해.\n\n[현황]\n' +
         context,
-      messages: talk.filter((t) => (t.role === 'user' || t.role === 'assistant') && !t.failed).map((t) => ({ role: t.role, content: t.text })),
+      messages: talk.filter((t) => (t.role === 'user' || t.role === 'assistant') && !t.failed).map((t) => ({ role: t.role, content: t.api || t.text })),
     }),
   })
   if (!res.ok) {
@@ -697,6 +703,8 @@ function Chat({ today, setToday, cards, inbox, answers, onAnswer, pendingMail, o
   const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired), [today, cards, answers, pendingMail, retired])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [replyTo, setReplyTo] = useState(null) // 답장할 질문 (카톡 답장처럼 말풍선을 눌러 고른다)
+  const box = useRef(null)
   const end = useRef(null)
   useEffect(() => {
     if (talk.length) end.current?.scrollIntoView({ block: 'end' })
@@ -705,9 +713,16 @@ function Chat({ today, setToday, cards, inbox, answers, onAnswer, pendingMail, o
   const send = async () => {
     const q = text.trim()
     if (!q || busy) return
-    const next = [...talk, { role: 'user', text: q }]
+    const r = replyTo
+    const next = [
+      ...talk,
+      r
+        ? { role: 'user', text: q, quote: r.ask, api: `[답장 대상 질문: "${r.ask}" / key ${r.key}${r.sid ? ' / 주기 id ' + r.sid : ''}${r.card ? ' / 카드 id ' + r.card : ''}]\n${q}` }
+        : { role: 'user', text: q },
+    ]
     setTalk(next)
     setText('')
+    setReplyTo(null)
     setBusy(true)
     const context = [
       `오늘: ${ymd(today)} ${DOW[today.getDay()]}요일`,
@@ -780,7 +795,15 @@ function Chat({ today, setToday, cards, inbox, answers, onAnswer, pendingMail, o
           const a = answers[m.key]
           return (
             <div key={m.key} style={{ display: 'contents' }}>
-              <div style={{ ...bubble, ...bot, borderColor: m.late && !a ? RED : 'var(--line)' }}>
+              <div
+                onClick={(e) => {
+                  if (e.target.closest('button')) return
+                  setReplyTo(m)
+                  box.current?.focus()
+                }}
+                title="눌러서 이 질문에 답장"
+                style={{ ...bubble, ...bot, cursor: 'pointer', borderColor: replyTo?.key === m.key ? BLUE : m.late && !a ? RED : 'var(--line)' }}
+              >
                 {m.ask}
                 {!a && (
                   <div style={{ display: 'flex', gap: 7, marginTop: 9 }}>
@@ -815,12 +838,23 @@ function Chat({ today, setToday, cards, inbox, answers, onAnswer, pendingMail, o
         })}
         {talk.map((t, i) => (
           <div key={'t' + i} style={{ ...bubble, ...(t.role === 'user' ? me : bot), ...(t.role === 'error' ? { color: RED } : null), opacity: t.failed ? 0.6 : 1 }}>
+            {t.quote && <div style={{ fontSize: 12, opacity: 0.7, borderLeft: '2px solid currentColor', paddingLeft: 7, marginBottom: 5 }}>{t.quote}</div>}
             {t.text}
           </div>
         ))}
         {busy && <div style={{ ...bubble, ...bot, color: 'var(--text-3)' }}>생각 중…</div>}
         <div ref={end} />
       </div>
+      {replyTo && (
+        <div style={{ flex: 'none', display: 'flex', gap: 8, alignItems: 'center', padding: '8px 14px', borderTop: '1px solid var(--line)', fontSize: 12.5, color: 'var(--text-2)' }}>
+          <div style={{ flex: 1, minWidth: 0, borderLeft: `2px solid ${BLUE}`, paddingLeft: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <b style={{ color: BLUE }}>답장</b> {replyTo.ask}
+          </div>
+          <button type="button" style={{ ...btn(), padding: '2px 8px', fontSize: 12 }} onClick={() => setReplyTo(null)}>
+            ✕
+          </button>
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -829,9 +863,10 @@ function Chat({ today, setToday, cards, inbox, answers, onAnswer, pendingMail, o
         style={{ flex: 'none', display: 'flex', gap: 8, padding: '10px 14px calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--line)' }}
       >
         <input
+          ref={box}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="뭐든 물어봐 — 이번 주 뭐가 급해?"
+          placeholder={replyTo ? '이 질문에 답장 — 예: 매각돼서 이제 안 해도 돼' : '뭐든 물어봐 — 이번 주 뭐가 급해?'}
           style={{ flex: 1, minWidth: 0, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '10px 15px', fontSize: 14, fontFamily: 'inherit', outline: 'none' }}
         />
         <button type="submit" disabled={busy} style={{ ...btn('solid'), borderRadius: 999, opacity: busy ? 0.5 : 1 }}>
@@ -993,6 +1028,11 @@ export default function WorkApp() {
     if (name === 'delete_card' && card) {
       askConfirm(`「${card.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(card.id))
       return `「${card.title}」 삭제 — 확인 창에서 눌러 줘`
+    }
+    if (name === 'answer_question' && a.key && (a.answer === 'yes' || a.answer === 'no')) {
+      const cid = a.key.replace(/^prep:/, '').split('@')[0]
+      answer({ key: a.key, card: !a.key.startsWith('prep:') && cards.some((c) => c.id === cid) ? cid : null }, a.answer)
+      return a.answer === 'yes' ? '했다고 체크' : '아직으로 체크 — 내일 다시 물어볼게'
     }
     const sch = DATA.schedule.find((x) => x.id === a.schedule_id)
     if (name === 'retire_schedule' && sch) {
