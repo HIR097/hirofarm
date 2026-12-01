@@ -214,7 +214,9 @@ function CardEditor({ card, onSave, onCancel }) {
   )
 }
 
-function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd }) {
+function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove }) {
+  const [drag, setDrag] = useState(null) // 끌고 있는 카드 id
+  const [over, setOver] = useState(null) // 놓으려는 자리 (카드 id 또는 'lane:열id')
   const [editing, setEditing] = useState(null)
   const [adding, setAdding] = useState(null) // 새 카드를 넣을 펀드 열 id
   const [picking, setPicking] = useState(false) // 오른쪽 아래 + 를 눌러 펀드를 고르는 중
@@ -238,11 +240,29 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd }) {
         red: true,
       })),
   ]
+  // 손으로 옮긴 카드는 rank 를 갖는다. 안 옮긴 카드는 기한순으로 뒤에 선다(같은 값이면 기한 비교로 넘어간다)
+  const rankOf = (c) => (typeof c.rank === 'number' ? c.rank : 1e6)
+  // 카드를 다른 카드 앞(before) 또는 열 맨 끝에 놓는다. 급함 묶음은 항상 위라 그 안에서만 순서가 바뀐다
+  const drop = (laneId, list, before) => {
+    if (!drag || drag === before?.id) return
+    const rest = list.filter((c) => c.id !== drag)
+    const i = before ? rest.findIndex((c) => c.id === before.id) : rest.length
+    // 열 전체에 0,1,2… 로 다시 매겨 저장한다 — 중간에 끼워 넣어도 순서가 흔들리지 않는다
+    const ids = [...rest.slice(0, i).map((c) => c.id), drag, ...rest.slice(i).map((c) => c.id)]
+    onMove(laneId, ids)
+    setDrag(null)
+    setOver(null)
+  }
   const lanes = DATA.lanes.filter((l) => (filter === 'all' ? cards.some((c) => c.fund === l.id) : l.id === filter))
 
   return (
     <div>
-      <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14 }}>
+      <style>{`.hy-card{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s}
+.hy-card:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 14px 30px rgba(0,0,0,.22),0 0 0 2px var(--accent)!important;z-index:2;position:relative}
+.hy-card.urgent:hover{box-shadow:0 14px 30px rgba(229,72,77,.35),0 0 0 1px ${RED}!important}`}</style>
+      {/* 공지 + 펀드 필터는 스크롤해도 위에 붙어 있다 */}
+      <div style={{ position: 'sticky', top: -6, zIndex: 20, background: 'var(--bg)', margin: '0 -6px', padding: '6px 6px 2px' }}>
+      <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14, maxHeight: 190, overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: notice.length ? 8 : 0 }}>
           <span style={{ fontSize: 15, fontWeight: 700 }}>오늘 할 일</span>
           <span style={{ font: `600 11px ${MONO}`, color: 'var(--text-3)' }}>{md(today)}</span>
@@ -269,6 +289,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd }) {
           </button>
         ))}
         <div style={{ flex: 1 }} />
+      </div>
       </div>
 
       {/* 업무 추가 — 오른쪽 아래 동그라미. 누르면 공용/펀드를 고르고, 고르면 입력 창이 뜬다 */}
@@ -319,9 +340,21 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd }) {
         {lanes.map((lane) => {
           const list = cards
             .filter((c) => c.fund === lane.id && c.status !== 'done')
-            .sort((a, b) => isUrgent(b) - isUrgent(a) || (a.due || '9').localeCompare(b.due || '9'))
+            .sort((a, b) => isUrgent(b) - isUrgent(a) || rankOf(a) - rankOf(b) || (a.due || '9').localeCompare(b.due || '9'))
           return (
-            <section key={lane.id} style={{ background: 'var(--bg2)', border: '1px solid var(--line)', borderRadius: 18, padding: 12 }}>
+            <section
+              key={lane.id}
+              onDragOver={(e) => {
+                if (!drag) return
+                e.preventDefault()
+                if (e.target === e.currentTarget) setOver('lane:' + lane.id)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                drop(lane.id, list, null)
+              }}
+              style={{ background: 'var(--bg2)', border: over === 'lane:' + lane.id ? '1px dashed var(--text)' : '1px solid var(--line)', borderRadius: 18, padding: 12, minHeight: 90 }}
+            >
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '2px 6px 10px' }}>
                 <span style={{ fontSize: 14.5, fontWeight: 700 }}>{lane.label}</span>
                 <span style={{ font: `600 11px ${MONO}`, color: 'var(--text-3)', flex: 1 }}>{list.length}</span>
@@ -347,7 +380,31 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd }) {
                       />
                     )
                   return (
-                    <div key={c.id} style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null) }}>
+                    <div
+                      key={c.id}
+                      className={'hy-card' + (isUrgent(c) ? ' urgent' : '')}
+                      draggable
+                      onDragStart={(e) => {
+                        setDrag(c.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                      }}
+                      onDragEnd={() => {
+                        setDrag(null)
+                        setOver(null)
+                      }}
+                      onDragOver={(e) => {
+                        if (!drag) return
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setOver(c.id)
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        drop(lane.id, list, c)
+                      }}
+                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'grab', opacity: drag === c.id ? 0.4 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
+                    >
                       <div
                         onClick={() => setEditing(c.id)}
                         title="눌러서 수정"
@@ -1274,7 +1331,7 @@ export default function WorkApp() {
           </nav>
         )}
         <div style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(32px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
-          {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: patch } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
+          {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} onMove={(laneId, ids) => change((s) => ({ ...s, edits: { ...s.edits, ...Object.fromEntries(ids.map((id, i) => [id, { ...s.edits?.[id], fund: laneId, rank: i }])) } }))} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: { ...s.edits?.[id], ...patch } } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
           {tab === 'funds' && <Funds mobile={mobile} />}
         </div>
       </main>
