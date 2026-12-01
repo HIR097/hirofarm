@@ -18,24 +18,17 @@ const REMEMBER_DAYS = 30
 // fundSchedule 은 탭은 없어졌지만 달력이 계속 쓰므로 남긴다.
 // 기업 페이지는 work.js 하나만 쓴다
 const WORK_DATA = ['/enc/work.js.enc']
-const MODE_KEY = 'hy_mode' // 'personal' | 'work'
+// 개인 = hirofarm.cloud/ (원래 주소 그대로), 법인(IGIS) = hirofarm.cloud/?igis
+// 주소로 가르기 때문에 브라우저 탭 두 개에 개인·법인을 따로 띄워 둘 수 있다.
+const WORK_URL = '/?igis'
 
 export function getMode() {
-  try {
-    return localStorage.getItem(MODE_KEY) === 'work' ? 'work' : 'personal'
-  } catch {
-    return 'personal'
-  }
+  return new URLSearchParams(location.search).has('igis') ? 'work' : 'personal'
 }
 
-// 개인 ↔ 기업 전환. 데이터 묶음이 달라 새로 불러온다.
+// 개인 ↔ 법인 전환. 데이터 묶음이 달라 그 주소로 새로 연다.
 export function setMode(mode) {
-  try {
-    localStorage.setItem(MODE_KEY, mode)
-  } catch {
-    /* ignore */
-  }
-  location.reload()
+  location.href = mode === 'work' ? WORK_URL : '/'
 }
 
 const BOOT_DATA = ['/enc/labels.js.enc', '/enc/fundSchedule.js.enc', '/enc/finance.js.enc', '/enc/body.js.enc', '/enc/insta.js.enc', '/enc/schedule.js.enc']
@@ -183,11 +176,7 @@ function showKeypad() {
     const title = root.querySelector('.hygate-title')
     const modeBtns = [...root.querySelectorAll('.hygate-mode')]
     const pickMode = (mode) => {
-      try {
-        localStorage.setItem(MODE_KEY, mode)
-      } catch {
-        /* ignore */
-      }
+      history.replaceState(null, '', mode === 'work' ? WORK_URL : '/')
       modeBtns.forEach((b) => b.classList.toggle('on', b.dataset.mode === mode))
       title.textContent = '히로팜 · ' + (mode === 'work' ? 'IGIS' : '개인')
     }
