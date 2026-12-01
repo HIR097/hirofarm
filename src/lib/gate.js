@@ -16,14 +16,48 @@ const REMEMBER_DAYS = 30
 // 여기 실린 파일은 window.__HY_DATA__ 에 값을 채우는 스크립트다.
 // worklog·outlook 은 업무현황 탭과 함께 2026-08-17 삭제됐다.
 // fundSchedule 은 탭은 없어졌지만 달력이 계속 쓰므로 남긴다.
+// 기업 페이지는 work.js 하나만 쓴다
+const WORK_DATA = ['/enc/work.js.enc']
+const MODE_KEY = 'hy_mode' // 'personal' | 'work'
+
+export function getMode() {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'work' ? 'work' : 'personal'
+  } catch {
+    return 'personal'
+  }
+}
+
+// 개인 ↔ 기업 전환. 데이터 묶음이 달라 새로 불러온다.
+export function setMode(mode) {
+  try {
+    localStorage.setItem(MODE_KEY, mode)
+  } catch {
+    /* ignore */
+  }
+  location.reload()
+}
+
 const BOOT_DATA = ['/enc/labels.js.enc', '/enc/fundSchedule.js.enc', '/enc/finance.js.enc', '/enc/body.js.enc', '/enc/insta.js.enc', '/enc/schedule.js.enc']
 
 const CSS = `
-.hygate{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:0;background:var(--hg-bg);color:var(--hg-text);
+.hygate{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:row;
+  align-items:center;justify-content:center;gap:88px;background:var(--hg-bg);color:var(--hg-text);
   font-family:'Pretendard Variable','Pretendard',-apple-system,'Malgun Gothic',sans-serif;
   -webkit-font-smoothing:antialiased;padding:24px;overflow:hidden}
 .hygate *{box-sizing:border-box}
+.hygate-right{display:flex;flex-direction:column;align-items:center}
+
+/* 왼쪽 — 개인/기업 선택 */
+.hygate-left{display:flex;flex-direction:column;gap:12px;width:280px}
+.hygate-q{font-size:13.5px;color:var(--hg-dim);margin:0 0 6px 4px}
+.hygate-mode{display:flex;flex-direction:column;gap:5px;text-align:left;padding:20px 22px;border-radius:20px;
+  border:1.5px solid var(--hg-line);background:transparent;color:var(--hg-dim);font-family:inherit;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s;-webkit-tap-highlight-color:transparent}
+.hygate-mode b{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.hygate-mode span{font-size:13px}
+.hygate-mode.on{background:var(--hg-key);border-color:var(--hg-text);color:var(--hg-text)}
+.hygate-mode.on span{color:var(--hg-dim)}
 .hygate-lock{width:38px;height:38px;margin-bottom:18px;opacity:.75}
 .hygate-title{font-size:19px;font-weight:600;letter-spacing:-.02em;margin:0}
 .hygate-sub{font-size:13.5px;font-weight:400;color:var(--hg-dim);margin:7px 0 0;min-height:19px;
@@ -55,6 +89,14 @@ const CSS = `
 /* 실패 잠금 안내 */
 .hygate-hold{font-size:13px;color:var(--hg-bad);margin-top:26px;min-height:18px;font-variant-numeric:tabular-nums}
 
+@media (max-width:760px){
+  .hygate{flex-direction:column;gap:26px}
+  .hygate-left{flex-direction:row;width:auto;gap:8px}
+  .hygate-q,.hygate-mode span{display:none}
+  .hygate-mode{padding:9px 22px;border-radius:999px}
+  .hygate-mode b{font-size:14.5px}
+  .hygate-lock{display:none}
+}
 @media (max-width:400px),(max-height:680px){
   .hygate-pad{grid-template-columns:repeat(3,66px);gap:14px 20px}
   .hygate-key{height:66px;font-size:24px}
@@ -92,7 +134,7 @@ const LOCK_SVG =
 // ── 잠금 해제 후 필요한 데이터 적재 ────────────────────────────
 async function loadBootData() {
   window.__HY_DATA__ = window.__HY_DATA__ || {}
-  for (const p of BOOT_DATA) await window.HyCrypto.runScript(p)
+  for (const p of getMode() === 'work' ? WORK_DATA : BOOT_DATA) await window.HyCrypto.runScript(p)
 }
 
 // ── 화면 ──────────────────────────────────────────────────────
@@ -115,6 +157,12 @@ function showKeypad() {
     root.className = 'hygate'
     for (const [k, v] of Object.entries(pal)) root.style.setProperty(k, v)
     root.innerHTML =
+      '<div class="hygate-left">' +
+      '<p class="hygate-q">어디로 들어갈까요?</p>' +
+      '<button class="hygate-mode" data-mode="personal"><b>개인</b><span>운동 · 식단 · 마음</span></button>' +
+      '<button class="hygate-mode" data-mode="work"><b>기업</b><span>펀드 업무현황 · 자산개요</span></button>' +
+      '</div>' +
+      '<div class="hygate-right">' +
       '<div class="hygate-lock">' + LOCK_SVG + '</div>' +
       '<h1 class="hygate-title">히로팜</h1>' +
       '<p class="hygate-sub">PIN ' + PIN_LENGTH + '자리를 입력하세요</p>' +
@@ -127,8 +175,24 @@ function showKeypad() {
       '<button class="hygate-key" data-n="0">0</button>' +
       '<button class="hygate-key fn" data-act="del">지움</button>' +
       '</div>' +
-      '<div class="hygate-hold"></div>'
+      '<div class="hygate-hold"></div>' +
+      '</div>'
     document.body.appendChild(root)
+
+    // 들어갈 곳 선택 — 고른 값은 바로 저장되고, PIN 이 맞으면 그쪽 화면이 열린다
+    const title = root.querySelector('.hygate-title')
+    const modeBtns = [...root.querySelectorAll('.hygate-mode')]
+    const pickMode = (mode) => {
+      try {
+        localStorage.setItem(MODE_KEY, mode)
+      } catch {
+        /* ignore */
+      }
+      modeBtns.forEach((b) => b.classList.toggle('on', b.dataset.mode === mode))
+      title.textContent = '히로팜 · ' + (mode === 'work' ? '기업' : '개인')
+    }
+    pickMode(getMode())
+    modeBtns.forEach((b) => b.addEventListener('click', () => !busy && pickMode(b.dataset.mode)))
 
     const sub = root.querySelector('.hygate-sub')
     const dotsBox = root.querySelector('.hygate-dots')
@@ -250,6 +314,7 @@ function showKeypad() {
       if (!document.body.contains(root)) return window.removeEventListener('keydown', onKey)
       if (/^\d$/.test(e.key)) push(e.key)
       else if (e.key === 'Backspace') del()
+      else if (!busy && /^Arrow/.test(e.key)) pickMode(getMode() === 'work' ? 'personal' : 'work')
     })
 
     tickHold()

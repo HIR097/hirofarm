@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
+import { setMode } from '../lib/gate.js'
 import { IconHome, IconStatus, IconSchedule, IconCalendar, IconNote, IconFlame, IconSettings } from './icons.jsx'
 
 // 페이지·프로젝트를 하나의 목록으로 관리 — 드래그로 자유롭게 섞을 수 있고,
@@ -312,6 +313,10 @@ export default function Sidebar({ tab, onNavigate, onOpenSettings, mobile, drawe
 
       <div style={{ flex: 1 }} />
 
+      <div onClick={() => setMode('work')} title={slim ? '기업 페이지' : undefined} style={navItemStyle(false, slim)}>
+        <IconStack />
+        {!slim && <span>기업 페이지</span>}
+      </div>
       <div onClick={onOpenSettings} title={slim ? '설정' : undefined} style={navItemStyle(false, slim)}>
         <IconSettings />
         {!slim && <span>설정</span>}

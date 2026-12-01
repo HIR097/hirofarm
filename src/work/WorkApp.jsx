@@ -1,0 +1,918 @@
+import { useMemo, useState, useEffect, useRef } from 'react'
+import { buildCssVars } from '../theme.js'
+import { useLocalStorage } from '../hooks/useLocalStorage.js'
+import { useIsMobile } from '../hooks/useIsMobile.js'
+import { setMode, lockNow } from '../lib/gate.js'
+import { downloadDocx } from './docx.js'
+import { getApiKey } from '../lib/foodAI.js'
+
+// 기업 페이지 — 왼쪽 업무현황 · 자산개요, 오른쪽 패널에 대화창 · 알림 센터.
+// 데이터는 secure/work.js (암호화), 내가 누른 판단·답변은 이 브라우저 localStorage 에 둔다.
+
+const DATA = (typeof window !== 'undefined' && window.__HY_DATA__?.work) || {
+  lanes: [], funds: [], board: [], schedule: [], inbox: [], protocol: { fund: [], add: [], skip: [], next: [] },
+}
+const LANE = Object.fromEntries(DATA.lanes.map((l) => [l.id, l.label]))
+
+const RED = '#e5484d'
+const AMBER = '#d98a00'
+const BLUE = '#3b9eff'
+const MONO = "'JetBrains Mono', monospace"
+const DOW = '일월화수목금토'
+
+const pad = (n) => String(n).padStart(2, '0')
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const fromYmd = (s) => {
+  const [y, m, d] = s.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+const md = (d) => `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`
+const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6
+
+// 주기표에서 그 날짜에 걸리는 항목. day 31 은 말일로 본다.
+function scheduleOn(date) {
+  const m = date.getMonth() + 1
+  const last = new Date(date.getFullYear(), m, 0).getDate()
+  return DATA.schedule.filter(
+    (s) => (s.months.length === 0 || s.months.includes(m)) && Math.min(s.day, last) === date.getDate(),
+  )
+}
+
+function useStore(key, initial) {
+  const [value, setValue] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key)) || initial
+    } catch {
+      return initial
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value))
+    } catch {
+      /* ignore */
+    }
+  }, [key, value])
+  return [value, setValue]
+}
+
+const btn = (kind) => ({
+  border: kind === 'solid' ? '1px solid var(--accent)' : '1px solid var(--line)',
+  background: kind === 'solid' ? 'var(--accent)' : 'var(--surface)',
+  color: kind === 'solid' ? 'var(--accent-text)' : 'var(--text)',
+  borderRadius: 10,
+  padding: '7px 13px',
+  fontSize: 13,
+  fontWeight: 600,
+  fontFamily: 'inherit',
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+})
+const cardBox = {
+  background: 'var(--surface)',
+  border: '1px solid var(--line)',
+  borderRadius: 16,
+  boxShadow: 'var(--shadow)',
+  padding: 16,
+}
+const label = { font: `600 10px ${MONO}`, letterSpacing: '.08em', color: 'var(--text-3)' }
+const chip = (color, bg) => ({
+  font: `600 11px ${MONO}`,
+  padding: '2px 8px',
+  borderRadius: 7,
+  color,
+  background: bg,
+  whiteSpace: 'nowrap',
+})
+
+function DueChip({ due, today }) {
+  if (!due) return null
+  const d = fromYmd(due)
+  const late = due < ymd(today)
+  return (
+    <span style={chip(late ? RED : BLUE, late ? 'rgba(229,72,77,.13)' : 'rgba(59,158,255,.14)')}>
+      {late ? '기한 지남 ' : '~'}
+      {md(d)}
+    </span>
+  )
+}
+
+const STATUS = {
+  todo: { label: '할 일', color: 'var(--text)', bg: 'var(--surface2)' },
+  wait: { label: '회신 대기', color: AMBER, bg: 'rgba(217,138,0,.13)' },
+  done: { label: '완료', color: 'var(--text-3)', bg: 'var(--surface2)' },
+}
+const NEXT_STATUS = { todo: 'wait', wait: 'done', done: 'todo' }
+
+// 회신 초안 + 첨부 목록 + 다음 액션
+function NextAction({ item, compact }) {
+  const [copied, setCopied] = useState(false)
+  if (!item.next?.length && !item.draft) return null
+  return (
+    <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed var(--line)' }}>
+      {item.next?.length > 0 && (
+        <>
+          <div style={label}>다음 액션</div>
+          <ol style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
+            {item.next.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      {item.attach?.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div style={label}>첨부할 파일</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {item.attach.map((a) => (
+              <span key={a} style={{ ...chip('var(--text-2)', 'var(--surface2)'), fontFamily: 'inherit', fontSize: 12 }}>
+                📎 {a}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {item.draft && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ ...label, flex: 1 }}>회신 초안</div>
+            <button
+              style={{ ...btn(), padding: '4px 10px', fontSize: 12 }}
+              onClick={() => navigator.clipboard?.writeText(item.draft).then(() => setCopied(true))}
+            >
+              {copied ? '복사됨' : '복사'}
+            </button>
+            <button
+              style={{ ...btn(), padding: '4px 10px', fontSize: 12 }}
+              onClick={() => downloadDocx(`회신초안_${(item.title || item.subject).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 40)}.docx`, item.draft)}
+            >
+              docx 받기
+            </button>
+          </div>
+          <pre
+            style={{
+              margin: '6px 0 0',
+              padding: 12,
+              borderRadius: 10,
+              background: 'var(--surface2)',
+              fontFamily: 'inherit',
+              fontSize: 13,
+              lineHeight: 1.6,
+              whiteSpace: 'pre-wrap',
+              maxHeight: compact ? 180 : 320,
+              overflowY: 'auto',
+            }}
+          >
+            {item.draft}
+          </pre>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── 업무현황 ─────────────────────────────────────────────────
+function Board({ cards, today, onCycle }) {
+  const [filter, setFilter] = useState('all')
+  const [open, setOpen] = useState(null)
+  const [showDone, setShowDone] = useState(false)
+  const t = ymd(today)
+  const live = cards.filter((c) => c.status !== 'done')
+  const stats = [
+    ['진행 중', live.length],
+    ['기한 지남', live.filter((c) => c.due && c.due < t).length, RED],
+    ['7일 내 기한', live.filter((c) => c.due && c.due >= t && c.due <= ymd(addDays(today, 7))).length, BLUE],
+    ['회신 대기', live.filter((c) => c.status === 'wait').length, AMBER],
+  ]
+  const lanes = DATA.lanes.filter((l) => (filter === 'all' ? cards.some((c) => c.fund === l.id) : l.id === filter))
+
+  return (
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 12 }}>
+        {stats.map(([name, n, color]) => (
+          <div key={name} style={{ ...cardBox, padding: '14px 16px' }}>
+            <div style={label}>{name}</div>
+            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4, color: n && color ? color : 'var(--text)' }}>{n}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, margin: '16px 0 14px', alignItems: 'center' }}>
+        {[{ id: 'all', label: '전체' }, ...DATA.lanes.filter((l) => cards.some((c) => c.fund === l.id))].map((l) => (
+          <button
+            key={l.id}
+            onClick={() => setFilter(l.id)}
+            style={{ ...btn(filter === l.id ? 'solid' : ''), borderRadius: 999, padding: '6px 13px', fontSize: 12.5 }}
+          >
+            {l.label}
+            {l.id !== 'all' && (
+              <span style={{ opacity: 0.6, marginLeft: 6 }}>{live.filter((c) => c.fund === l.id).length}</span>
+            )}
+          </button>
+        ))}
+        <div style={{ flex: 1 }} />
+        <label style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
+          완료 보기
+        </label>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 16, alignItems: 'start' }}>
+        {lanes.map((lane) => {
+          const list = cards
+            .filter((c) => c.fund === lane.id && (showDone || c.status !== 'done'))
+            .sort((a, b) => (a.due || '9') .localeCompare(b.due || '9'))
+          return (
+            <section key={lane.id} style={{ background: 'var(--bg2)', border: '1px solid var(--line)', borderRadius: 18, padding: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '2px 6px 10px' }}>
+                <span style={{ fontSize: 14.5, fontWeight: 700 }}>{lane.label}</span>
+                <span style={{ font: `600 11px ${MONO}`, color: 'var(--text-3)' }}>{list.length}</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                {list.length === 0 && <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '4px 6px 8px' }}>남은 업무 없음</div>}
+                {list.map((c) => {
+                  const s = STATUS[c.status]
+                  const hasMore = c.next?.length || c.draft
+                  return (
+                    <div key={c.id} style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', opacity: c.status === 'done' ? 0.55 : 1 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.45, textDecoration: c.status === 'done' ? 'line-through' : 'none' }}>
+                        {c.title}
+                      </div>
+                      {c.notes?.length > 0 && (
+                        <ul style={{ margin: '7px 0 0', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
+                          {c.notes.map((n, i) => (
+                            <li key={i} style={{ display: 'flex', gap: 6 }}>
+                              <span style={{ color: 'var(--text-3)' }}>→</span>
+                              <span>{n}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10, alignItems: 'center' }}>
+                        <button
+                          onClick={() => onCycle(c.id, NEXT_STATUS[c.status])}
+                          title="누르면 할 일 → 회신 대기 → 완료 순으로 바뀝니다"
+                          style={{ ...chip(s.color, s.bg), border: 0, cursor: 'pointer' }}
+                        >
+                          {s.label}
+                        </button>
+                        {c.status !== 'done' && <DueChip due={c.due} today={today} />}
+                        {c.fromMail && <span style={chip('var(--text-3)', 'transparent')}>메일에서</span>}
+                        <div style={{ flex: 1 }} />
+                        {hasMore && (
+                          <button onClick={() => setOpen(open === c.id ? null : c.id)} style={{ ...btn(), padding: '3px 9px', fontSize: 12 }}>
+                            {open === c.id ? '접기' : c.draft ? '회신 초안' : '다음 액션'}
+                          </button>
+                        )}
+                      </div>
+                      {open === c.id && <NextAction item={c} compact />}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ── 자산개요 ─────────────────────────────────────────────────
+function Funds({ mobile }) {
+  const [sel, setSel] = useState(DATA.funds[0]?.id)
+  const fund = DATA.funds.find((f) => f.id === sel)
+  if (!fund) return null
+  return (
+    <div style={{ display: 'flex', flexDirection: mobile ? 'column' : 'row', gap: 16, alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexDirection: mobile ? 'row' : 'column', flexWrap: 'wrap', gap: 6, width: mobile ? '100%' : 210, flex: 'none' }}>
+        {DATA.funds.map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setSel(f.id)}
+            style={{ ...btn(sel === f.id ? 'solid' : ''), textAlign: 'left', padding: mobile ? '7px 12px' : '11px 14px', borderRadius: 12 }}
+          >
+            {f.short}
+          </button>
+        ))}
+      </div>
+      <div style={{ flex: 1, minWidth: 0, width: '100%' }}>
+        <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 12 }}>{fund.name}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(330px,1fr))', gap: 14, alignItems: 'start' }}>
+          {fund.groups.map(([g, items]) => (
+            <div key={g} style={cardBox}>
+              <div style={{ ...label, marginBottom: 8 }}>{g}</div>
+              {items.map(([k, v]) => (
+                <div key={k} style={{ display: 'flex', gap: 12, padding: '7px 0', borderTop: '1px solid var(--line)', fontSize: 13 }}>
+                  <span style={{ width: 96, flex: 'none', color: 'var(--text-2)' }}>{k}</span>
+                  <span style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5, minWidth: 0, overflowWrap: 'anywhere' }}>{v}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── 알림 센터 ────────────────────────────────────────────────
+// macOS 알림 센터처럼 오른쪽에 쌓이는 유리 카드. 누르면 펼쳐져 판단·회신 초안이 나온다.
+const SKIP_REASONS = ['단순 참조(CC)', '이미 처리한 건', '내 업무 아님', '광고·알림']
+const LANE_ICON = {
+  common: ['공용', '#71717a'], busan: ['부산', '#0ea5e9'], gasan: ['가산', '#7c5cff'], igis372: ['372', '#f59e0b'],
+  igis149: ['149', '#ec4899'], igis416: ['416', '#22c55e'], igis125: ['125', '#ef4444'], igis30: ['30', '#14b8a6'],
+  iig24tf: ['석남', '#a16207'],
+}
+const VERDICT = { add: '올리려고 해', skip: '안 올려도 될 것 같아', ask: '너한테 시킨 일인지 확인해 줘' }
+const glass = {
+  background: 'color-mix(in srgb, var(--surface) 74%, transparent)',
+  backdropFilter: 'blur(22px)',
+  WebkitBackdropFilter: 'blur(22px)',
+  border: '1px solid color-mix(in srgb, var(--text) 9%, transparent)',
+  borderRadius: 22,
+  boxShadow: '0 6px 22px rgba(0,0,0,.10)',
+}
+const clamp = (n) => ({ display: '-webkit-box', WebkitLineClamp: n, WebkitBoxOrient: 'vertical', overflow: 'hidden' })
+
+function noticeTime(date, today) {
+  const [d, t] = date.split(' ')
+  if (d === ymd(today) && t) {
+    const [h, m] = t.split(':').map(Number)
+    return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(m)}`
+  }
+  const p = d.split('-')
+  return p.length === 3 ? `${+p[1]}/${+p[2]}` : d
+}
+
+function Notices({ today, decisions, onAdd, onSkip, onUndo }) {
+  const [open, setOpen] = useState(null)
+  const [fundPick, setFundPick] = useState({})
+  const [skipping, setSkipping] = useState(null)
+  const [showRules, setShowRules] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const pending = DATA.inbox.filter((m) => !decisions[m.id])
+  const decided = DATA.inbox.filter((m) => decisions[m.id])
+  const P = DATA.protocol
+
+  const exportLog = () => {
+    const lines = decided.map((m) => {
+      const d = decisions[m.id]
+      return `${m.subject} | 제안 ${VERDICT[m.verdict]}·${LANE[m.fund]} → 내 판단 ${d.d === 'add' ? '올림·' + LANE[d.fund] : '안 올림·' + d.reason}`
+    })
+    navigator.clipboard?.writeText(lines.join('\n')).then(() => setCopied(true))
+  }
+  const small = { ...btn(), padding: '5px 11px', fontSize: 12.5, borderRadius: 999 }
+
+  return (
+    <div style={{ flex: 1, overflowY: 'auto', padding: '4px 14px 20px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '6px 6px 12px' }}>
+        <span style={{ fontSize: 21, fontWeight: 700, flex: 1 }}>알림 센터</span>
+        <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>{pending.length ? `판단 기다리는 메일 ${pending.length}건` : '새 알림 없음'}</span>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {pending.map((m) => {
+          const fund = fundPick[m.id] || m.fund
+          const [icon, color] = LANE_ICON[fund] || LANE_ICON.common
+          const isOpen = open === m.id
+          return (
+            <div key={m.id} style={{ ...glass, padding: '13px 15px' }}>
+              <div onClick={() => setOpen(isOpen ? null : m.id)} style={{ display: 'flex', gap: 12, cursor: 'pointer', alignItems: 'flex-start' }}>
+                <div style={{ width: 40, height: 40, flex: 'none', borderRadius: 11, background: color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>
+                  {icon}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, lineHeight: 1.4, ...(isOpen ? null : clamp(2)) }}>{m.subject}</div>
+                    <span style={{ fontSize: 12, color: 'var(--text-3)', whiteSpace: 'nowrap', marginTop: 2 }}>{noticeTime(m.date, today)}</span>
+                  </div>
+                  <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 2, color: 'var(--text-2)', ...(isOpen ? null : clamp(3)) }}>
+                    {m.gist}
+                    {!isOpen && (
+                      <>
+                        <br />
+                        {LANE[fund]} · {VERDICT[m.verdict]}
+                        {!m.real && ' · 예시'}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {isOpen && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                    {m.from} · {m.kind} · 펀드 근거: {m.fundWhy}
+                    {!m.real && ' · 예시'}
+                  </div>
+                  <div style={{ marginTop: 10, padding: 12, borderRadius: 14, background: 'var(--surface2)' }}>
+                    <div style={label}>{m.verdict === 'add' ? '이렇게 업무현황에 올리려고 해' : m.verdict === 'ask' ? '너한테 시킨 일이면 이렇게 올릴게' : '안 올려도 될 것 같아 — 올린다면 이렇게'}</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 6, lineHeight: 1.45 }}>{m.card.title}</div>
+                    {m.card.notes.map((n, i) => (
+                      <div key={i} style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 3, lineHeight: 1.5 }}>
+                        → {n}
+                      </div>
+                    ))}
+                    {m.card.due && (
+                      <div style={{ marginTop: 8 }}>
+                        <span style={chip(BLUE, 'rgba(59,158,255,.14)')}>~{md(fromYmd(m.card.due))}</span>
+                      </div>
+                    )}
+                  </div>
+                  <NextAction item={m} compact />
+                  <div style={{ display: 'flex', gap: 7, marginTop: 14, flexWrap: 'wrap' }}>
+                    <button style={{ ...small, ...(m.verdict !== 'skip' ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : null) }} onClick={() => onAdd(m, fund)}>
+                      {LANE[fund]}에 올리기
+                    </button>
+                    <select value={fund} onChange={(e) => setFundPick({ ...fundPick, [m.id]: e.target.value })} style={{ ...small, appearance: 'auto', fontWeight: 500, maxWidth: 150 }}>
+                      {DATA.lanes.filter((l) => l.id !== 'me').map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button style={small} onClick={() => setSkipping(skipping === m.id ? null : m.id)}>
+                      안 올림
+                    </button>
+                  </div>
+                  {skipping === m.id && (
+                    <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ fontSize: 12.5, color: 'var(--text-2)', width: '100%' }}>왜? 다음부터 걸러낼게</span>
+                      {SKIP_REASONS.map((r) => (
+                        <button key={r} style={small} onClick={() => onSkip(m, r)}>
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {decided.length > 0 && (
+        <div style={{ ...glass, padding: '12px 15px', marginTop: 16 }}>
+          <div style={{ ...label, marginBottom: 4 }}>판단한 메일</div>
+          {decided.map((m) => {
+            const d = decisions[m.id]
+            return (
+              <div key={m.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 0', fontSize: 12.5 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.subject}</div>
+                  <div style={{ color: 'var(--text-3)' }}>{d.d === 'add' ? `올림 · ${LANE[d.fund]}` : `안 올림 · ${d.reason}`}</div>
+                </div>
+                <button style={{ ...small, padding: '3px 9px', fontSize: 12 }} onClick={() => onUndo(m)}>
+                  되돌리기
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
+        <button style={small} onClick={() => setShowRules(!showRules)}>
+          {showRules ? '프로토콜 접기' : '분류 프로토콜'}
+        </button>
+        {decided.length > 0 && (
+          <button style={small} onClick={exportLog} title="내 판단 기록을 복사해 Claude 에 붙여 주면 필터를 고칩니다">
+            {copied ? '복사됨' : '판단 기록 복사'}
+          </button>
+        )}
+      </div>
+      {showRules && (
+        <div style={{ ...glass, padding: 15, marginTop: 12, fontSize: 12.5, lineHeight: 1.6 }}>
+          <div style={label}>① 어느 펀드인가</div>
+          {P.fund.map(([f, k]) => (
+            <div key={f} style={{ padding: '4px 0' }}>
+              <b>{f}</b>
+              <div style={{ color: 'var(--text-2)' }}>{k}</div>
+            </div>
+          ))}
+          <div style={{ ...label, marginTop: 10 }}>② 올린다</div>
+          <div style={{ color: 'var(--text-2)' }}>{P.add.join(' · ')}</div>
+          <div style={{ ...label, marginTop: 10 }}>② 올리지 않는다</div>
+          <div style={{ color: 'var(--text-2)' }}>{P.skip.join(' · ')}</div>
+          <div style={{ ...label, marginTop: 10 }}>③ 유형별 다음 액션</div>
+          {P.next.map(([k, v]) => (
+            <div key={k} style={{ padding: '4px 0' }}>
+              <b>{k}</b>
+              <div style={{ color: 'var(--text-2)' }}>{v}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── 대화창 ───────────────────────────────────────────────────
+// 주기표·업무현황 기한을 보고 "했어?" 를 묻는다. 안 했다고 한 건은 7일 동안 계속 다시 묻는다.
+function buildChat(today, cards, answers, pendingMail) {
+  const t = ymd(today)
+  const out = [{ say: `하윤, ${today.getMonth() + 1}월 ${today.getDate()}일 ${DOW[today.getDay()]}요일이야. 오늘 챙길 것부터 볼게.` }]
+  const ask = (key, text, yes, no, extra) => out.push({ key, ask: text, yes, no, ...extra })
+  const verb = (s) => (s.direct ? ['지급했어', '아직'] : ['했어', '아직'])
+
+  // 지난 7일 중 "했어" 가 안 찍힌 주기표 항목
+  for (let i = 7; i >= 1; i--) {
+    const d = addDays(today, -i)
+    for (const s of scheduleOn(d)) {
+      const key = `${s.id}@${ymd(d)}`
+      if (answers[key] === 'yes') continue
+      ask(key, `${md(d)} ${s.title} — ${s.direct ? '지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건인데, 지급했어?' : '이거 했어?'}`, ...verb(s), { late: true })
+    }
+  }
+  // 기한 지난 업무현황 카드
+  for (const c of cards) {
+    if (c.status === 'done' || !c.due || c.due >= t) continue
+    ask(`${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — ${md(fromYmd(c.due))}까지였어. 끝냈어?`, '끝냈어', '아직', { late: true, card: c.id })
+  }
+  // 오늘
+  for (const s of scheduleOn(today)) {
+    ask(`${s.id}@${t}`, `오늘 ${s.title} ${s.direct ? '— 지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건이야. 지급했어?' : '하는 날이야. 했어?'}`, ...verb(s))
+  }
+  for (const c of cards) {
+    if (c.status !== 'done' && c.due === t) ask(`${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 오늘까지야. 끝냈어?`, '끝냈어', '아직', { card: c.id })
+  }
+  // 내일 (다음 영업일까지 — 주말에 걸린 것도 같이)
+  let nb = addDays(today, 1)
+  const span = [nb]
+  while (isWeekend(nb)) {
+    nb = addDays(nb, 1)
+    span.push(nb)
+  }
+  for (const d of span) {
+    const when = ymd(d) === ymd(addDays(today, 1)) ? `내일 ${md(d)}` : md(d)
+    for (const s of scheduleOn(d)) {
+      const wk = isWeekend(d) ? ' 주말이라 응당일 다시 확인해.' : ''
+      ask(`prep:${s.id}@${ymd(d)}`, `${when} ${s.title}${s.direct ? ' (직접 지급)' : ''} 있어.${wk} 준비됐어?`, '준비 끝', '아직')
+    }
+    for (const c of cards) {
+      if (c.status !== 'done' && c.due === ymd(d)) ask(`prep:${c.id}@${ymd(d)}`, `${when}까지 [${LANE[c.fund]}] ${c.title}. 준비됐어?`, '준비 끝', '아직')
+    }
+  }
+  if (out.length === 1) out.push({ say: '주기표상 오늘·내일 챙길 건 없어.' })
+
+  // 앞으로 14일
+  const soon = []
+  for (let i = span.length + 1; i <= 14; i++) {
+    const d = addDays(today, i)
+    for (const s of scheduleOn(d)) soon.push(`${md(d)} ${s.title}${s.direct ? ' · 직접 지급' : ''}${isWeekend(d) ? ' · 주말' : ''}`)
+    for (const c of cards) if (c.status !== 'done' && c.due === ymd(d)) soon.push(`${md(d)} [${LANE[c.fund]}] ${c.title}`)
+  }
+  if (soon.length) out.push({ say: '2주 안에 오는 것들이야.', list: soon })
+  if (pendingMail) out.push({ say: `알림 센터에 메일 ${pendingMail}건이 네 판단을 기다리고 있어.`, go: 'notice' })
+  return out
+}
+
+// 자유 대화 — 개인 페이지와 같은 키(hy_anthropic_key)로 브라우저에서 Anthropic API 를 직접 부른다.
+// 오늘 날짜·업무현황·주기표·알림을 통째로 넘겨 그 안에서만 답하게 한다.
+async function askAI(talk, context) {
+  const apiKey = getApiKey()
+  if (!apiKey) throw new Error('AI 키가 없어. 개인 페이지 홈의 "AI 설정"에서 키를 넣어 줘.')
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-opus-5',
+      max_tokens: 1500,
+      output_config: { effort: 'low' },
+      system:
+        '너는 정하윤(자산운용사 자산관리 매니저)의 업무를 같이 챙기는 친구야. 반말로, 친구처럼 짧게(보통 2~5문장) 말해. ' +
+        '아래 [현황]에 있는 사실만 근거로 답하고, 거기 없는 건 모른다고 해. 기한·금액·이름을 지어내지 마. ' +
+        '기한이 지났거나 가까운 일, 하윤이 직접 지급해야 하는 건(지엘가산메트로는 수탁은행이 없는 SPC라 직접 지급)을 먼저 챙겨. ' +
+        '마크다운 기호(#, *, 표)는 쓰지 말고 필요하면 줄바꿈과 "· " 로만 나열해.\n\n[현황]\n' +
+        context,
+      messages: talk.map((t) => ({ role: t.role, content: t.text })),
+    }),
+  })
+  if (!res.ok) {
+    let detail = ''
+    try {
+      detail = (await res.json())?.error?.message || ''
+    } catch {
+      /* ignore */
+    }
+    throw new Error(res.status === 401 ? 'API 키가 올바르지 않아.' : `API 오류 ${res.status}${detail ? ' — ' + detail : ''}`)
+  }
+  const data = await res.json()
+  const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
+  if (!text) throw new Error('응답이 비어 있어.')
+  return text
+}
+
+function Chat({ today, setToday, cards, answers, onAnswer, pendingMail, onGo, talk, setTalk }) {
+  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail), [today, cards, answers, pendingMail])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const end = useRef(null)
+  useEffect(() => {
+    if (talk.length) end.current?.scrollIntoView({ block: 'end' })
+  }, [talk, busy])
+
+  const send = async () => {
+    const q = text.trim()
+    if (!q || busy) return
+    const next = [...talk, { role: 'user', text: q }]
+    setTalk(next)
+    setText('')
+    setBusy(true)
+    const context = [
+      `오늘: ${ymd(today)} ${DOW[today.getDay()]}요일`,
+      '진행 중 업무:',
+      ...cards.filter((c) => c.status !== 'done').map((c) => `- [${LANE[c.fund]}] ${c.title} (${STATUS[c.status].label}${c.due ? ', 기한 ' + c.due : ''})${c.notes?.length ? ' / ' + c.notes.join(' / ') : ''}`),
+      '앞으로 31일 주기표:',
+      ...Array.from({ length: 32 }, (_, i) => addDays(today, i)).flatMap((d) => scheduleOn(d).map((s) => `- ${ymd(d)}(${DOW[d.getDay()]}) ${s.title}${s.direct ? ' — 직접 지급' : ''}`)),
+      '오늘 물어본 것과 답:',
+      ...msgs.filter((m) => m.key).map((m) => `- ${m.ask} → ${answers[m.key] === 'yes' ? m.yes : answers[m.key] === 'no' ? m.no : '답 안 함'}`),
+      '판단 기다리는 메일:',
+      ...DATA.inbox.slice(0, 30).map((m) => `- [${LANE[m.fund]}] ${m.subject} — ${m.gist}`),
+    ].join('\n')
+    try {
+      const reply = await askAI(next, context)
+      setTalk([...next, { role: 'assistant', text: reply }])
+    } catch (e) {
+      setTalk([...next.slice(0, -1), { role: 'user', text: q, failed: true }, { role: 'error', text: e.message }])
+    }
+    setBusy(false)
+  }
+
+  const bot = { alignSelf: 'flex-start', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '4px 16px 16px 16px' }
+  const me = { alignSelf: 'flex-end', background: 'var(--accent)', color: 'var(--accent-text)', borderRadius: '16px 4px 16px 16px' }
+  const bubble = { padding: '10px 13px', fontSize: 13.5, lineHeight: 1.55, maxWidth: '88%', whiteSpace: 'pre-wrap' }
+  const open = msgs.filter((m) => m.key && !answers[m.key]).length
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 16px 10px' }}>
+        <div style={{ flex: 1, fontSize: 12.5, color: 'var(--text-2)' }}>{open ? `답 안 한 질문 ${open}개` : '오늘 질문은 다 답했어'}</div>
+        <input
+          type="date"
+          value={ymd(today)}
+          onChange={(e) => e.target.value && setToday(fromYmd(e.target.value))}
+          title="다른 날짜 기준으로 보기"
+          style={{ ...btn(), padding: '5px 8px', fontSize: 12, fontWeight: 500 }}
+        />
+      </div>
+      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 14px 14px' }}>
+        {msgs.map((m, i) => {
+          if (!m.key)
+            return (
+              <div key={i} style={{ ...bubble, ...bot }}>
+                {m.say}
+                {m.list && (
+                  <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--text-2)' }}>
+                    {m.list.map((l) => (
+                      <div key={l}>· {l}</div>
+                    ))}
+                  </div>
+                )}
+                {m.go && (
+                  <div style={{ marginTop: 8 }}>
+                    <button style={{ ...btn(), padding: '5px 11px', fontSize: 12.5 }} onClick={() => onGo(m.go)}>
+                      보러 가기
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          const a = answers[m.key]
+          return (
+            <div key={m.key} style={{ display: 'contents' }}>
+              <div style={{ ...bubble, ...bot, borderColor: m.late && !a ? RED : 'var(--line)' }}>
+                {m.ask}
+                {!a && (
+                  <div style={{ display: 'flex', gap: 7, marginTop: 9 }}>
+                    <button style={{ ...btn('solid'), padding: '6px 14px' }} onClick={() => onAnswer(m, 'yes')}>
+                      {m.yes}
+                    </button>
+                    <button style={{ ...btn(), padding: '6px 14px' }} onClick={() => onAnswer(m, 'no')}>
+                      {m.no}
+                    </button>
+                  </div>
+                )}
+              </div>
+              {a && (
+                <>
+                  <div style={{ ...bubble, ...me, cursor: 'pointer' }} title="눌러서 답 취소" onClick={() => onAnswer(m, null)}>
+                    {a === 'yes' ? m.yes : m.no}
+                  </div>
+                  <div style={{ ...bubble, ...bot }}>{a === 'yes' ? '좋아, 체크해 둘게.' : '알겠어. 내일 다시 물어볼게, 잊지 마.'}</div>
+                </>
+              )}
+            </div>
+          )
+        })}
+        {talk.map((t, i) => (
+          <div key={'t' + i} style={{ ...bubble, ...(t.role === 'user' ? me : bot), ...(t.role === 'error' ? { color: RED } : null), opacity: t.failed ? 0.6 : 1 }}>
+            {t.text}
+          </div>
+        ))}
+        {busy && <div style={{ ...bubble, ...bot, color: 'var(--text-3)' }}>생각 중…</div>}
+        <div ref={end} />
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          send()
+        }}
+        style={{ flex: 'none', display: 'flex', gap: 8, padding: '10px 14px calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--line)' }}
+      >
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="뭐든 물어봐 — 이번 주 뭐가 급해?"
+          style={{ flex: 1, minWidth: 0, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '10px 15px', fontSize: 14, fontFamily: 'inherit', outline: 'none' }}
+        />
+        <button type="submit" disabled={busy} style={{ ...btn('solid'), borderRadius: 999, opacity: busy ? 0.5 : 1 }}>
+          보내기
+        </button>
+      </form>
+    </>
+  )
+}
+
+// ── 셸 ──────────────────────────────────────────────────────
+const TABS = [
+  ['board', '업무현황', '펀드별 진행 업무를 한눈에'],
+  ['funds', '자산개요', '펀드별 기본 정보'],
+]
+
+export default function WorkApp() {
+  const [theme, setTheme] = useLocalStorage('hy_theme', 'light')
+  const [accent] = useLocalStorage('hy_accent', 'mono')
+  const mobile = useIsMobile(980)
+  const [tab, setTab] = useState('board')
+  const [chatOpen, setChatOpen] = useState(!mobile)
+  const [panel, setPanel] = useState('chat') // 오른쪽 패널: chat 대화 · notice 알림 센터
+  const [talk, setTalk] = useState([]) // AI 와 주고받은 말 (새로 고치면 비운다)
+  const [today, setToday] = useState(() => new Date())
+  // status: 카드 상태 덮어쓰기 · added: 알람함에서 올린 카드 · inbox: 메일별 판단 · answers: 대화창 답
+  const [st, setSt] = useStore('hy_work_state', { status: {}, added: [], inbox: {}, answers: {} })
+
+  const cards = useMemo(
+    () => [...DATA.board, ...st.added].map((c) => ({ ...c, status: st.status[c.id] || c.status })),
+    [st.status, st.added],
+  )
+  const pendingMail = DATA.inbox.filter((m) => !st.inbox[m.id]).length
+  const setStatus = (id, status) => setSt((s) => ({ ...s, status: { ...s.status, [id]: status } }))
+
+  const addFromMail = (m, fund) =>
+    setSt((s) => ({
+      ...s,
+      inbox: { ...s.inbox, [m.id]: { d: 'add', fund } },
+      added: [...s.added, { id: 'a_' + m.id, fund, status: 'todo', fromMail: true, ...m.card, next: m.next, draft: m.draft, attach: m.attach }],
+    }))
+  const skipMail = (m, reason) => setSt((s) => ({ ...s, inbox: { ...s.inbox, [m.id]: { d: 'skip', reason } } }))
+  const undoMail = (m) =>
+    setSt((s) => {
+      const inbox = { ...s.inbox }
+      delete inbox[m.id]
+      return { ...s, inbox, added: s.added.filter((c) => c.id !== 'a_' + m.id) }
+    })
+  const answer = (m, v) =>
+    setSt((s) => {
+      const answers = { ...s.answers }
+      if (v) answers[m.key] = v
+      else delete answers[m.key]
+      // "끝냈어" 라고 답한 카드는 업무현황에서도 완료로 바꾼다
+      const status = m.card && v === 'yes' ? { ...s.status, [m.card]: 'done' } : s.status
+      return { ...s, answers, status }
+    })
+
+  const [, title, sub] = TABS.find((x) => x[0] === tab)
+  const nav = (key, text, badge) => (
+    <div
+      key={key}
+      onClick={() => setTab(key)}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: mobile ? '8px 13px' : '11px 13px',
+        borderRadius: mobile ? 999 : 13,
+        cursor: 'pointer',
+        fontSize: 14,
+        fontWeight: 500,
+        whiteSpace: 'nowrap',
+        background: tab === key ? 'var(--accent)' : 'transparent',
+        color: tab === key ? 'var(--accent-text)' : 'var(--text-2)',
+      }}
+    >
+      <span style={{ flex: 1 }}>{text}</span>
+      {badge > 0 && <span style={chip('#fff', RED)}>{badge}</span>}
+    </div>
+  )
+  const side = (text, onClick) => (
+    <div onClick={onClick} style={{ padding: '10px 13px', borderRadius: 13, cursor: 'pointer', fontSize: 13.5, color: 'var(--text-2)' }}>
+      {text}
+    </div>
+  )
+
+  const seg = (key, text, badge) => (
+    <button
+      onClick={() => setPanel(key)}
+      style={{ ...btn(panel === key ? 'solid' : ''), flex: 1, borderRadius: 999, padding: '7px 10px', display: 'flex', gap: 7, justifyContent: 'center', alignItems: 'center' }}
+    >
+      {text}
+      {badge > 0 && <span style={chip('#fff', RED)}>{badge}</span>}
+    </button>
+  )
+  const chat = (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div style={{ display: 'flex', gap: 6, padding: '18px 14px 10px' }}>
+        {seg('chat', '대화')}
+        {seg('notice', '알림', pendingMail)}
+        {mobile && (
+          <button style={{ ...btn(), borderRadius: 999 }} onClick={() => setChatOpen(false)}>
+            ✕
+          </button>
+        )}
+      </div>
+      {panel === 'chat' ? (
+        <Chat today={today} setToday={setToday} cards={cards} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} />
+      ) : (
+        <Notices today={today} decisions={st.inbox} onAdd={addFromMail} onSkip={skipMail} onUndo={undoMail} />
+      )}
+    </div>
+  )
+
+  return (
+    <div
+      style={{
+        ...buildCssVars(theme, accent),
+        display: 'flex',
+        height: '100%',
+        width: '100%',
+        background: 'var(--bg)',
+        color: 'var(--text)',
+        fontFamily: "'Pretendard Variable', -apple-system, Helvetica, Arial, sans-serif",
+        overflow: 'hidden',
+        paddingTop: 'env(safe-area-inset-top)',
+      }}
+    >
+      {!mobile && (
+        <aside style={{ width: 220, flex: 'none', display: 'flex', flexDirection: 'column', padding: '24px 16px', borderRight: '1px solid var(--line)', background: 'var(--bg2)' }}>
+          <div style={{ padding: '4px 8px 18px' }}>
+            <span style={{ fontSize: 15, fontWeight: 800, letterSpacing: '.12em' }}>HIRO</span>
+            <span style={{ ...label, marginLeft: 8 }}>WORK</span>
+          </div>
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {nav('board', '업무현황')}
+            {nav('funds', '자산개요')}
+          </nav>
+          <div style={{ flex: 1 }} />
+          {side('개인 페이지로', () => setMode('personal'))}
+          {side('잠그기', lockNow)}
+        </aside>
+      )}
+
+      <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: mobile ? '14px 14px 8px' : '22px 28px 14px' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h1 style={{ margin: 0, fontSize: mobile ? 20 : 27, fontWeight: 700, letterSpacing: '-.02em' }}>{title}</h1>
+            {!mobile && <div style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 3 }}>{sub}</div>}
+          </div>
+          {mobile && (
+            <button style={btn()} onClick={() => setMode('personal')}>
+              개인
+            </button>
+          )}
+          <button style={btn()} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            {theme === 'dark' ? '라이트' : '다크'}
+          </button>
+          <button style={btn(chatOpen ? '' : 'solid')} onClick={() => setChatOpen(!chatOpen)}>
+            {chatOpen ? '패널 닫기' : '대화 · 알림'}
+            {!chatOpen && pendingMail > 0 && <span style={{ ...chip('#fff', RED), marginLeft: 7 }}>{pendingMail}</span>}
+          </button>
+        </header>
+        {mobile && (
+          <nav style={{ flex: 'none', display: 'flex', gap: 6, padding: '0 14px 10px', overflowX: 'auto' }}>
+            {nav('board', '업무현황')}
+            {nav('funds', '자산개요')}
+          </nav>
+        )}
+        <div style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(32px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
+          {tab === 'board' && <Board cards={cards} today={today} onCycle={setStatus} />}
+          {tab === 'funds' && <Funds mobile={mobile} />}
+        </div>
+      </main>
+
+      {chatOpen &&
+        (mobile ? (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--bg2)', paddingTop: 'env(safe-area-inset-top)' }}>{chat}</div>
+        ) : (
+          <aside style={{ width: 400, flex: 'none', borderLeft: '1px solid var(--line)', background: 'var(--bg2)' }}>{chat}</aside>
+        ))}
+    </div>
+  )
+}
