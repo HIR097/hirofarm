@@ -17,10 +17,10 @@ const DATA = (typeof window !== 'undefined' && window.__HY_DATA__?.work) || {
 }
 const LANE = Object.fromEntries(DATA.lanes.map((l) => [l.id, l.label]))
 
-const RED = '#e5484d'
+const RED = 'var(--urgent)' // 급함 — 이지스 버건디 (다크에서는 밝게)
 const AMBER = '#d98a00'
 const BLUE = '#3b9eff'
-const MONO = "'JetBrains Mono', monospace"
+const MONO = 'inherit' // 고정폭 글꼴은 쓰지 않는다 (숫자는 tabular-nums)
 const DOW = '일월화수목금토'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -75,15 +75,17 @@ const btn = (kind) => ({
 const cardBox = {
   background: 'var(--surface)',
   border: '1px solid var(--line)',
-  borderRadius: 16,
-  boxShadow: 'var(--shadow)',
+  borderRadius: 14,
+  boxShadow: '0 1px 2px rgba(20,25,50,.05)',
   padding: 16,
 }
-const label = { font: `600 10px ${MONO}`, letterSpacing: '.08em', color: 'var(--text-3)' }
+const label = { fontSize: 11.5, fontWeight: 700, color: 'var(--text-3)' }
 const chip = (color, bg) => ({
-  font: `600 11px ${MONO}`,
-  padding: '2px 8px',
-  borderRadius: 7,
+  fontSize: 11.5,
+  fontWeight: 700,
+  fontVariantNumeric: 'tabular-nums',
+  padding: '2px 7px',
+  borderRadius: 6,
   color,
   background: bg,
   whiteSpace: 'nowrap',
@@ -94,7 +96,7 @@ function DueChip({ due, today }) {
   const d = fromYmd(due)
   const late = due < ymd(today)
   return (
-    <span style={chip(late ? RED : BLUE, late ? 'rgba(229,72,77,.13)' : 'rgba(59,158,255,.14)')}>
+    <span style={chip(late ? RED : BLUE, late ? 'var(--urgent-bg)' : 'rgba(59,158,255,.14)')}>
       {late ? '기한 지남 ' : '~'}
       {md(d)}
     </span>
@@ -293,9 +295,11 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
 
   return (
     <div>
-      <style>{`.hy-card{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s}
-.hy-card:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 14px 30px rgba(0,0,0,.22),0 0 0 2px var(--accent)!important;z-index:2;position:relative}
-.hy-card.urgent:hover{box-shadow:0 14px 30px rgba(229,72,77,.35),0 0 0 1px ${RED}!important}`}</style>
+      <style>{`.hy-card{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s,background .16s;border-radius:0}
+.hy-card:hover{transform:translateX(4px) scale(1.012);background:var(--surface)!important;box-shadow:0 8px 22px rgba(20,25,50,.13);border-radius:10px;z-index:2}
+.hy-card .hy-act{opacity:0;transition:opacity .15s}
+.hy-card:hover .hy-act{opacity:1}
+@media (hover:none){.hy-card .hy-act{opacity:1}}`}</style>
       {/* 공지 + 펀드 필터는 스크롤해도 위에 붙어 있다 */}
       <div style={{ position: 'sticky', top: -6, zIndex: 20, background: 'var(--bg)', margin: '0 -6px', padding: '6px 6px 2px' }}>
       <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14, maxHeight: 190, overflowY: 'auto' }}>
@@ -307,7 +311,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
         </div>
         {notice.map((n) => (
           <div key={n.k} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '4px 0', fontSize: 13.5, lineHeight: 1.45 }}>
-            <span style={{ ...chip(n.red ? RED : 'var(--text-2)', n.red ? 'rgba(229,72,77,.13)' : 'var(--surface2)'), flex: 'none' }}>{n.tag}</span>
+            <span style={{ ...chip(n.red ? RED : 'var(--text-2)', n.red ? 'var(--urgent-bg)' : 'var(--surface2)'), flex: 'none' }}>{n.tag}</span>
             <span style={{ fontWeight: n.red ? 700 : 500, color: n.red ? RED : 'var(--text)' }}>{n.text}</span>
           </div>
         ))}
@@ -373,7 +377,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 16, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(290px,1fr))', gap: '26px 30px', alignItems: 'start' }}>
         {lanes.map((lane) => {
           const list = cards
             .filter((c) => c.fund === lane.id && c.status !== 'done')
@@ -390,17 +394,17 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                 e.preventDefault()
                 drop(lane.id, list, null)
               }}
-              style={{ background: 'var(--bg2)', border: over === 'lane:' + lane.id ? '1px dashed var(--text)' : '1px solid var(--line)', borderRadius: 18, padding: 12, minHeight: 90 }}
+              style={{ minHeight: 90, borderRadius: 10, outline: over === 'lane:' + lane.id ? '1.5px dashed var(--accent)' : 'none', outlineOffset: 4 }}
             >
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '2px 6px 10px' }}>
-                <span style={{ fontSize: 14.5, fontWeight: 700 }}>{lane.label}</span>
-                <span style={{ font: `600 11px ${MONO}`, color: 'var(--text-3)', flex: 1 }}>{list.length}</span>
-                <button onClick={() => setAdding(lane.id)} title="이 펀드에 새 카드" style={{ ...btn(), padding: '1px 9px', fontSize: 15, borderRadius: 999 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 2px 9px', borderBottom: '2px solid var(--text)' }}>
+                <span style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.02em' }}>{lane.label}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-3)', flex: 1 }}>{list.length}</span>
+                <button onClick={() => setAdding(lane.id)} title="이 펀드에 새 카드" style={{ border: 0, background: 'transparent', color: 'var(--text-3)', fontSize: 19, lineHeight: 1, cursor: 'pointer', padding: '0 4px', fontFamily: 'inherit' }}>
                   +
                 </button>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                {list.length === 0 && <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '4px 6px 8px' }}>남은 업무 없음</div>}
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {list.length === 0 && <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '12px 4px' }}>남은 업무 없음</div>}
                 {list.map((c, ci) => {
                   const s = STATUS[c.status]
                   const hasMore = c.next?.length || c.draft
@@ -446,44 +450,50 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         e.stopPropagation()
                         drop(lane.id, list, c)
                       }}
-                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 35 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.5 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
+                      style={{ position: 'relative', padding: '11px 10px 11px 12px', borderBottom: '1px solid var(--line)', borderLeft: `3px solid ${isUrgent(c) ? RED : 'transparent'}`, background: isUrgent(c) ? 'var(--urgent-bg)' : 'transparent', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 30 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.45 : 1, ...(over === c.id && drag !== c.id ? { boxShadow: `0 -2px 0 ${BLUE}` } : null) }}
                     >
-                      <div
-                        style={{ fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, }}
-                      >
-                        {c.title}
+                      <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
+                        <button
+                          onClick={() => onCycle(c.id, NEXT_STATUS[c.status])}
+                          title={`${s.label} — 누르면 할 일 → 회신 대기 → 완료 순으로 바뀝니다`}
+                          aria-label={s.label}
+                          style={{ flex: 'none', width: 16, height: 16, marginTop: 2, padding: 0, borderRadius: 999, cursor: 'pointer', border: `1.8px solid ${isUrgent(c) ? RED : isWait(c) ? 'var(--text-3)' : 'var(--accent)'}`, background: isWait(c) ? 'var(--text-3)' : 'transparent' }}
+                        />
+                        <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
+                        {c.due && (
+                          <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: c.due < ymd(today) && !isWait(c) ? RED : 'var(--text-2)' }}>
+                            {c.due < ymd(today) ? '지남 ' : ''}
+                            {md(fromYmd(c.due))}
+                          </span>
+                        )}
                       </div>
                       {c.notes?.length > 0 && (
-                        <ul style={{ margin: '7px 0 0', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
+                        <ul style={{ margin: '5px 0 0 25px', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
                           {c.notes.map((n, i) => (
                             <li key={i} style={{ display: 'flex', gap: 6 }}>
-                              <span style={{ color: 'var(--text-3)' }}>→</span>
+                              <span style={{ color: 'var(--text-3)' }}>·</span>
                               <span>{n}</span>
                             </li>
                           ))}
                         </ul>
                       )}
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10, alignItems: 'center' }}>
-                        <button
-                          onClick={() => onCycle(c.id, NEXT_STATUS[c.status])}
-                          title="누르면 할 일 → 회신 대기 → 완료 순으로 바뀝니다"
-                          style={{ ...chip(s.color, s.bg), border: 0, cursor: 'pointer' }}
-                        >
-                          {s.label}
-                        </button>
-                        {c.status !== 'done' && <DueChip due={c.due} today={today} />}
-                        {c.urgent && <span style={chip('#fff', RED)}>급함</span>}
-                        {c.fromMail && <span style={chip('var(--text-3)', 'transparent')}>메일에서</span>}
+                      {/* 꼬리표와 동작 — 꼬리표는 있을 때만, 삭제·초안 버튼은 마우스를 올렸을 때만 보인다 */}
+                      <button className="hy-act" onClick={() => onDelete(c)} title="카드 삭제" style={{ position: 'absolute', right: 8, bottom: 7, border: 0, background: 'var(--surface)', borderRadius: 6, color: 'var(--text-3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 6px' }}>
+                        삭제
+                      </button>
+                      {(isWait(c) || c.urgent || c.fromMail || hasMore) && (
+                      <div style={{ display: 'flex', gap: 8, margin: '5px 44px 0 25px', alignItems: 'center', fontSize: 12 }}>
+                        {isWait(c) ? <span style={{ color: 'var(--text-2)', fontWeight: 600 }}>회신 대기</span> : null}
+                        {c.urgent && <span style={{ color: RED, fontWeight: 800 }}>급함</span>}
+                        {c.fromMail && <span style={{ color: 'var(--text-3)' }}>메일에서</span>}
                         <div style={{ flex: 1 }} />
-                        <button onClick={() => onDelete(c)} title="카드 삭제" style={{ ...btn(), padding: '3px 8px', fontSize: 12, border: 0, background: 'transparent', color: 'var(--text-3)' }}>
-                          삭제
-                        </button>
                         {hasMore && (
-                          <button onClick={() => setOpen(open === c.id ? null : c.id)} style={{ ...btn(), padding: '3px 9px', fontSize: 12 }}>
-                            {open === c.id ? '접기' : c.draft ? '회신 초안' : '다음 액션'}
+                          <button onClick={() => setOpen(open === c.id ? null : c.id)} style={{ border: 0, background: 'transparent', color: 'var(--accent)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
+                            {open === c.id ? '접기' : c.draft ? '회신 초안 ›' : '다음 액션 ›'}
                           </button>
                         )}
                       </div>
+                      )}
                       {open === c.id && <NextAction item={c} compact />}
                     </div>
                   )
@@ -620,7 +630,7 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
               {isOpen && (
                 <div style={{ marginTop: 12 }}>
                   {m.vip && (
-                    <div style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 12, background: 'rgba(229,72,77,.12)', color: RED, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
+                    <div style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 12, background: 'var(--urgent-bg)', color: RED, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
                       {m.vip}님이 너를 수신으로 보낸 메일이야. 중요한 업무 맞는지만 확인해 줘.
                     </div>
                   )}
@@ -1405,6 +1415,10 @@ export default function WorkApp() {
       className="hy-work"
       style={{
         ...buildCssVars(theme, accent),
+        // 이지스 남색을 강조색으로, 급함은 버건디. 바탕은 토스처럼 밝은 회색 위 흰 면
+        ...(theme === 'dark'
+          ? { '--accent': '#a9b6ea', '--accent-text': '#0e1124', '--urgent': '#f0739a', '--urgent-bg': 'rgba(240,115,154,.13)' }
+          : { '--accent': '#2D375A', '--accent-text': '#ffffff', '--urgent': '#8C1D40', '--urgent-bg': 'rgba(140,29,64,.07)', '--bg': '#f2f4f6', '--bg2': '#f7f8fa', '--line': '#e5e8eb', '--text': '#191f28', '--text-2': '#6b7684', '--text-3': '#aeb5bc' }),
         // 엑셀처럼 한 화면에 많이 보이게 전체를 줄인다 (모바일은 그대로)
         zoom: mobile ? 1 : 0.84,
         display: 'flex',
@@ -1519,7 +1533,7 @@ export default function WorkApp() {
 .hy-pop{animation:hyPop .32s cubic-bezier(.2,.9,.3,1.1) backwards}
 .hy-work button{transition:transform .12s cubic-bezier(.2,.8,.2,1),background .15s,color .15s}
 .hy-work button:active{transform:scale(.93)}`}</style>
-      <style>{'@keyframes hyBlink{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.0)}50%{box-shadow:0 0 0 7px rgba(229,72,77,.55)}}'}</style>
+      <style>{'@keyframes hyBlink{0%,100%{box-shadow:0 0 0 0 rgba(140,29,64,0)}50%{box-shadow:0 0 0 7px rgba(140,29,64,.5)}}'}</style>
       {needsOpen && (
         <div onClick={() => setNeedsOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="hy-pop" onClick={(e) => e.stopPropagation()} style={{ ...cardBox, width: 780, maxWidth: '100%', maxHeight: '86%', display: 'flex', flexDirection: 'column', padding: 20 }}>
