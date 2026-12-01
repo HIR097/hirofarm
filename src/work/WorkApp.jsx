@@ -410,6 +410,12 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                       key={c.id}
                       className={'hy-card hy-in' + (isUrgent(c) ? ' urgent' : '')}
                       draggable
+                      title="눌러서 수정 · 끌어서 이동"
+                      onClick={(e) => {
+                        // 카드 어디를 눌러도 수정 창이 열린다 (상태·삭제 같은 버튼과 펼친 초안 영역은 제외)
+                        if (e.target.closest('button, pre, select, input')) return
+                        setEditing(c.id)
+                      }}
                       onDragStart={(e) => {
                         setDrag(c.id)
                         e.dataTransfer.effectAllowed = 'move'
@@ -429,12 +435,10 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         e.stopPropagation()
                         drop(lane.id, list, c)
                       }}
-                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'grab', animationDelay: Math.min(ci, 12) * 35 + 'ms', opacity: drag === c.id ? 0.4 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
+                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 35 + 'ms', opacity: drag === c.id ? 0.4 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
                     >
                       <div
-                        onClick={() => setEditing(c.id)}
-                        title="눌러서 수정"
-                        style={{ fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, cursor: 'text' }}
+                        style={{ fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, }}
                       >
                         {c.title}
                       </div>
