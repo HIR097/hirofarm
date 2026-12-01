@@ -322,7 +322,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
       </div>
       {adding && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ width: 440, maxWidth: '100%' }}>
+          <div className="hy-pop" style={{ width: 440, maxWidth: '100%' }}>
             <CardEditor
               key={adding}
               card={{ title: '', notes: [], fund: adding }}
@@ -364,7 +364,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                 {list.length === 0 && <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '4px 6px 8px' }}>남은 업무 없음</div>}
-                {list.map((c) => {
+                {list.map((c, ci) => {
                   const s = STATUS[c.status]
                   const hasMore = c.next?.length || c.draft
                   if (editing === c.id)
@@ -382,7 +382,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                   return (
                     <div
                       key={c.id}
-                      className={'hy-card' + (isUrgent(c) ? ' urgent' : '')}
+                      className={'hy-card hy-in' + (isUrgent(c) ? ' urgent' : '')}
                       draggable
                       onDragStart={(e) => {
                         setDrag(c.id)
@@ -403,7 +403,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         e.stopPropagation()
                         drop(lane.id, list, c)
                       }}
-                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'grab', opacity: drag === c.id ? 0.4 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
+                      style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', cursor: 'grab', animationDelay: Math.min(ci, 12) * 35 + 'ms', opacity: drag === c.id ? 0.4 : 1, ...(isUrgent(c) ? { border: `2.5px solid ${RED}` } : null), ...(over === c.id && drag !== c.id ? { borderTop: `3px solid ${BLUE}` } : null) }}
                     >
                       <div
                         onClick={() => setEditing(c.id)}
@@ -567,6 +567,7 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
                     {!isOpen && (
                       <>
                         <br />
+                        {m.vip ? <b style={{ color: RED }}>{m.vip} 발신 · </b> : null}
                         {LANE[fund]} · {VERDICT[m.verdict]}
                         {!m.real && ' · 예시'}
                       </>
@@ -577,6 +578,11 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
 
               {isOpen && (
                 <div style={{ marginTop: 12 }}>
+                  {m.vip && (
+                    <div style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 12, background: 'rgba(229,72,77,.12)', color: RED, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
+                      {m.vip}님이 너를 수신으로 보낸 메일이야. 중요한 업무 맞는지만 확인해 줘.
+                    </div>
+                  )}
                   <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
                     {m.from} · {m.kind} · 펀드 근거: {m.fundWhy}
                     {!m.real && ' · 예시'}
@@ -597,9 +603,20 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
                   </div>
                   <NextAction item={m} compact />
                   <div style={{ display: 'flex', gap: 7, marginTop: 14, flexWrap: 'wrap' }}>
-                    <button style={{ ...small, ...(m.verdict !== 'skip' ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : null) }} onClick={() => onAdd(m, fund)}>
-                      {LANE[fund]}에 올리기
-                    </button>
+                    {m.vip ? (
+                      <>
+                        <button style={{ ...small, background: RED, color: '#fff', borderColor: RED }} onClick={() => onAdd(m, fund, true)}>
+                          중요 업무 맞아 — 급함으로 올리기
+                        </button>
+                        <button style={small} onClick={() => onAdd(m, fund, false)}>
+                          일반으로 올리기
+                        </button>
+                      </>
+                    ) : (
+                      <button style={{ ...small, ...(m.verdict !== 'skip' ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : null) }} onClick={() => onAdd(m, fund)}>
+                        {LANE[fund]}에 올리기
+                      </button>
+                    )}
                     <select value={fund} onChange={(e) => setFundPick({ ...fundPick, [m.id]: e.target.value })} style={{ ...small, appearance: 'auto', fontWeight: 500, maxWidth: 150 }}>
                       {DATA.lanes.filter((l) => l.id !== 'me').map((l) => (
                         <option key={l.id} value={l.id}>
@@ -658,7 +675,7 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
 // 주기표·업무현황 기한을 보고 "했어?" 를 묻는다. 안 했다고 한 건은 7일 동안 계속 다시 묻는다.
 function buildChat(today, cards, answers, pendingMail, retired = {}) {
   const t = ymd(today)
-  const out = [{ say: `하윤, ${today.getMonth() + 1}월 ${today.getDate()}일 ${DOW[today.getDay()]}요일이야. 오늘 챙길 것부터 볼게.` }]
+  const out = [{ say: `하윤, 히로야. ${today.getMonth() + 1}월 ${today.getDate()}일 ${DOW[today.getDay()]}요일이야. 오늘 챙길 것부터 볼게.` }]
   const ask = (key, text, yes, no, extra) => out.push({ key, ask: text, yes, no, ...extra })
   const verb = (s) => (s.direct ? ['지급했어', '아직'] : ['했어', '아직'])
 
@@ -742,6 +759,11 @@ const AI_TOOLS = [
     input_schema: { type: 'object', properties: { key: { type: 'string', description: '답장 대상 질문의 key' }, answer: { type: 'string', enum: ['yes', 'no'] } }, required: ['key', 'answer'] },
   },
   {
+    name: 'request_material',
+    description: '판단하거나 일을 진행하는 데 필요한 자료(파일·메일·수치)가 없을 때 하윤에게 요청한다. 추측으로 답하지 말고 이 도구로 요청해. 요청하면 자료 요청 목록 창이 뜬다.',
+    input_schema: { type: 'object', properties: { name: { type: 'string', description: '필요한 자료 이름' }, why: { type: 'string', description: '왜 필요한지 한 줄' }, related: { type: 'string', description: '관련 업무·카드 제목' } }, required: ['name', 'why'] },
+  },
+  {
     name: 'retire_schedule',
     description: '매각·종결 등으로 없어진 주기 업무를 주기표에서 빼 다시 묻지 않게 한다. 사용자가 확인 창에서 눌러야 반영된다.',
     input_schema: { type: 'object', properties: { schedule_id: { type: 'string' } }, required: ['schedule_id'] },
@@ -765,7 +787,7 @@ async function askAI(talk, context) {
       tools: AI_TOOLS,
       output_config: { effort: 'low' },
       system:
-        '너는 정하윤(자산운용사 자산관리 매니저)의 업무를 같이 챙기는 친구야. 반말로, 친구처럼 짧게(보통 2~5문장) 말해. ' +
+        '너는 「히로」야. 정하윤(자산운용사 자산관리 매니저)의 업무를 같이 챙기는 친구야. 반말로, 친구처럼 짧게(보통 2~5문장) 말해. ' +
         '아래 [현황]에 있는 사실만 근거로 답하고, 거기 없는 건 모른다고 해. 기한·금액·이름을 지어내지 마. ' +
         '기한이 지났거나 가까운 일, 하윤이 직접 지급해야 하는 건(지엘가산메트로는 수탁은행이 없는 SPC라 직접 지급)을 먼저 챙겨. ' +
         '하윤이 카드 상태 변경·추가·삭제나 주기 업무를 없애 달라고 하면 도구를 써서 처리해. id 는 [현황]의 (id …) 를 그대로 쓰고, 어느 건인지 애매하면 도구를 쓰지 말고 되물어. ' +
@@ -861,7 +883,7 @@ function Chat({ today, setToday, cards, history, inbox, answers, onAnswer, pendi
         {msgs.map((m, i) => {
           if (!m.key)
             return (
-              <div key={i} style={{ ...bubble, ...bot }}>
+              <div key={i} className="hy-pop" style={{ ...bubble, ...bot }}>
                 {m.say}
                 {m.list && (
                   <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--text-2)' }}>
@@ -932,7 +954,7 @@ function Chat({ today, setToday, cards, history, inbox, answers, onAnswer, pendi
           )
         })}
         {talk.map((t, i) => (
-          <div key={'t' + i} style={{ ...bubble, ...(t.role === 'user' ? me : bot), ...(t.role === 'error' ? { color: RED } : null), opacity: t.failed ? 0.6 : 1 }}>
+          <div key={'t' + i} className="hy-pop" style={{ ...bubble, ...(t.role === 'user' ? me : bot), ...(t.role === 'error' ? { color: RED } : null), opacity: t.failed ? 0.6 : 1 }}>
             {t.quote && <div style={{ fontSize: 12, opacity: 0.7, borderLeft: '2px solid currentColor', paddingLeft: 7, marginBottom: 5 }}>{t.quote}</div>}
             {t.text}
           </div>
@@ -1063,6 +1085,10 @@ export default function WorkApp() {
   }, [])
 
   // 삭제처럼 되돌리기 어려운 일은 확인 창을 한 번 거친다
+  // 자료 요청 목록 — 메일 루틴(work.js needs)과 히로(대화 중 요청)가 채운다. 받았다고 체크하면 줄이 지워진다
+  const [needsOpen, setNeedsOpen] = useState(false)
+  const needs = [...(DATA.needs || []), ...(st.needs || [])]
+  const needsLeft = needs.filter((n) => !st.needDone?.[n.id]).length
   const [confirms, setConfirms] = useState([])
   const askConfirm = (text, yes, run) => setConfirms((q) => [...q, { text, yes, run }])
 
@@ -1104,11 +1130,11 @@ export default function WorkApp() {
   const setStatus = (id, status) =>
     change((s) => ({ ...s, status: { ...s.status, [id]: status }, doneAt: status === 'done' ? { ...s.doneAt, [id]: ymd(new Date()) } : s.doneAt }))
 
-  const addFromMail = (m, fund) =>
+  const addFromMail = (m, fund, urgent) =>
     change((s) => ({
       ...s,
       inbox: { ...s.inbox, [m.id]: { d: 'add', fund } },
-      added: [...s.added, { id: 'a_' + m.id, fund, status: 'todo', fromMail: true, ...m.card, next: m.next, draft: m.draft, attach: m.attach }],
+      added: [...s.added, { id: 'a_' + m.id, fund, status: 'todo', fromMail: true, ...m.card, ...(urgent == null ? null : { urgent }), next: m.next, draft: m.draft, attach: m.attach }],
     }))
   const skipMail = (m, reason) => change((s) => ({ ...s, inbox: { ...s.inbox, [m.id]: { d: 'skip', reason } } }))
   const undoMail = (m) =>
@@ -1142,6 +1168,11 @@ export default function WorkApp() {
       const cid = a.key.replace(/^prep:/, '').split('@')[0]
       answer({ key: a.key, card: !a.key.startsWith('prep:') && cards.some((c) => c.id === cid) ? cid : null }, a.answer)
       return a.answer === 'yes' ? '했다고 체크' : '아직으로 체크 — 내일 다시 물어볼게'
+    }
+    if (name === 'request_material' && a.name) {
+      change((s) => ({ ...s, needs: [...(s.needs || []), { id: 'n_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: a.name, why: a.why || '', ref: a.related || '', date: ymd(new Date()), by: '히로' }] }))
+      setNeedsOpen(true)
+      return `자료 요청: ${a.name}`
     }
     const sch = DATA.schedule.find((x) => x.id === a.schedule_id)
     if (name === 'retire_schedule' && sch) {
@@ -1226,7 +1257,7 @@ export default function WorkApp() {
   const chat = (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={{ display: 'flex', gap: 6, padding: '18px 14px 10px' }}>
-        {seg('chat', '대화')}
+        {seg('chat', '히로')}
         {seg('notice', '알림', pendingMail)}
         <button style={{ ...btn(), borderRadius: 999 }} onClick={() => setChatOpen(false)} aria-label="패널 닫기">
           ✕
@@ -1242,8 +1273,11 @@ export default function WorkApp() {
 
   return (
     <div
+      className="hy-work"
       style={{
         ...buildCssVars(theme, accent),
+        // 엑셀처럼 한 화면에 많이 보이게 전체를 줄인다 (모바일은 그대로)
+        zoom: mobile ? 1 : 0.84,
         display: 'flex',
         height: '100%',
         width: '100%',
@@ -1304,8 +1338,22 @@ export default function WorkApp() {
           >
             {theme === 'dark' ? <IconSun /> : <IconMoon />}
           </button>
+          <button
+            aria-label="자료 요청 목록"
+            title="히로가 요청한 자료"
+            onClick={() => setNeedsOpen(true)}
+            style={{ position: 'relative', width: mobile ? 36 : 42, height: mobile ? 36 : 42, flex: 'none', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', boxShadow: 'var(--shadow)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5" y="4" width="14" height="17" rx="2.5" />
+              <path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" />
+            </svg>
+            {needsLeft > 0 && (
+              <span style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999, background: RED, color: '#fff', font: `700 11px ${MONO}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{needsLeft}</span>
+            )}
+          </button>
           {round(
-            '대화',
+            '히로와 대화',
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.9 8.9 0 0 1-3.6-.8L3 20.5l1.6-4.6A8 8 0 0 1 3.5 11.5 8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
             </svg>,
@@ -1330,16 +1378,76 @@ export default function WorkApp() {
             {nav('funds', '자산개요')}
           </nav>
         )}
-        <div style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(32px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
+        <div key={tab} className="hy-in" style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(32px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
           {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} onMove={(laneId, ids) => change((s) => ({ ...s, edits: { ...s.edits, ...Object.fromEntries(ids.map((id, i) => [id, { ...s.edits?.[id], fund: laneId, rank: i }])) } }))} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: { ...s.edits?.[id], ...patch } } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
           {tab === 'funds' && <Funds mobile={mobile} />}
         </div>
       </main>
 
+      <style>{`@keyframes hyUp{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes hyPop{0%{opacity:0;transform:scale(.88)}60%{opacity:1;transform:scale(1.035)}100%{transform:none}}
+.hy-in{animation:hyUp .42s cubic-bezier(.2,.8,.2,1) backwards}
+.hy-pop{animation:hyPop .32s cubic-bezier(.2,.9,.3,1.1) backwards}
+.hy-work button{transition:transform .12s cubic-bezier(.2,.8,.2,1),background .15s,color .15s}
+.hy-work button:active{transform:scale(.93)}`}</style>
       <style>{'@keyframes hyBlink{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.0)}50%{box-shadow:0 0 0 7px rgba(229,72,77,.55)}}'}</style>
+      {needsOpen && (
+        <div onClick={() => setNeedsOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div className="hy-pop" onClick={(e) => e.stopPropagation()} style={{ ...cardBox, width: 780, maxWidth: '100%', maxHeight: '86%', display: 'flex', flexDirection: 'column', padding: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12 }}>
+              <span style={{ fontSize: 17, fontWeight: 700 }}>히로가 요청한 자료</span>
+              <span style={{ fontSize: 12.5, color: 'var(--text-2)', flex: 1 }}>판단에 필요한데 아직 없는 것들이야. 주면 체크해 줘.</span>
+              <button style={{ ...btn(), padding: '4px 10px' }} onClick={() => navigator.clipboard?.writeText(needs.filter((n) => !st.needDone?.[n.id]).map((n, i) => `${i + 1}\t${n.name}\t${n.why}\t${n.ref || ''}`).join('\n'))}>
+                표 복사
+              </button>
+              <button style={{ ...btn(), padding: '4px 10px' }} onClick={() => setNeedsOpen(false)}>
+                ✕
+              </button>
+            </div>
+            <div style={{ overflow: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, lineHeight: 1.45 }}>
+                <thead>
+                  <tr>
+                    {['No', '필요한 자료', '왜 필요한지', '관련 업무', '요청일', '받음'].map((h) => (
+                      <th key={h} style={{ textAlign: 'left', padding: '7px 9px', background: 'var(--surface2)', border: '1px solid var(--line)', font: `600 11px ${MONO}`, color: 'var(--text-2)', whiteSpace: 'nowrap' }}>
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {needs.length === 0 && (
+                    <tr>
+                      <td colSpan={6} style={{ padding: 16, border: '1px solid var(--line)', color: 'var(--text-2)' }}>
+                        지금 요청한 자료는 없어.
+                      </td>
+                    </tr>
+                  )}
+                  {needs.map((n, i) => {
+                    const done = !!st.needDone?.[n.id]
+                    const td = { padding: '7px 9px', border: '1px solid var(--line)', verticalAlign: 'top', opacity: done ? 0.45 : 1, textDecoration: done ? 'line-through' : 'none' }
+                    return (
+                      <tr key={n.id}>
+                        <td style={{ ...td, font: `500 11px ${MONO}`, width: 28 }}>{i + 1}</td>
+                        <td style={{ ...td, fontWeight: 600 }}>{n.name}</td>
+                        <td style={td}>{n.why}</td>
+                        <td style={{ ...td, color: 'var(--text-2)' }}>{n.ref}</td>
+                        <td style={{ ...td, font: `500 11px ${MONO}`, whiteSpace: 'nowrap' }}>{n.date?.slice(5)}</td>
+                        <td style={{ ...td, textAlign: 'center', opacity: 1, width: 40 }}>
+                          <input type="checkbox" checked={done} onChange={(e) => change((s) => ({ ...s, needDone: { ...s.needDone, [n.id]: e.target.checked } }))} />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
       {confirms.length > 0 && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ ...cardBox, width: 380, maxWidth: '100%', padding: 22 }}>
+          <div className="hy-pop" style={{ ...cardBox, width: 380, maxWidth: '100%', padding: 22 }}>
             <div style={{ fontSize: 16, fontWeight: 700 }}>확인</div>
             <div style={{ fontSize: 14, lineHeight: 1.6, marginTop: 8 }}>{confirms[0].text}</div>
             <div style={{ fontSize: 13, color: RED, marginTop: 6 }}>확인을 누르면 바로 반영됩니다. 진행할까요?</div>
