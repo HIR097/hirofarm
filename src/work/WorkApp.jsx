@@ -213,6 +213,7 @@ function CardEditor({ card, onSave, onCancel }) {
 function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
   const [editing, setEditing] = useState(null)
   const [adding, setAdding] = useState(null) // 새 카드를 넣을 펀드 열 id
+  const [picking, setPicking] = useState(false) // 오른쪽 아래 + 를 눌러 펀드를 고르는 중
   const [filter, setFilter] = useState('all')
   const [open, setOpen] = useState(null)
   const t = ymd(today)
@@ -250,22 +251,49 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
           </button>
         ))}
         <div style={{ flex: 1 }} />
-        <button style={{ ...btn('solid'), borderRadius: 999, padding: '6px 13px', fontSize: 12.5 }} onClick={() => setAdding(filter === 'all' ? 'common' : filter)}>
-          + 새 카드
-        </button>
       </div>
 
+      {/* 업무 추가 — 오른쪽 아래 동그라미. 누르면 공용/펀드를 고르고, 고르면 입력 창이 뜬다 */}
+      {picking && <div onClick={() => setPicking(false)} style={{ position: 'fixed', inset: 0, zIndex: 49 }} />}
+      <div style={{ position: 'fixed', right: 26, bottom: 'calc(26px + env(safe-area-inset-bottom))', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
+        {picking && (
+          <div style={{ ...cardBox, padding: 8, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 190 }}>
+            <div style={{ ...label, padding: '6px 10px 4px' }}>어디에 추가할까</div>
+            {DATA.lanes.filter((l) => l.id !== 'me').map((l) => (
+              <button
+                key={l.id}
+                onClick={() => {
+                  setPicking(false)
+                  setAdding(l.id)
+                }}
+                style={{ ...btn(), border: 0, boxShadow: 'none', textAlign: 'left', padding: '8px 10px', fontWeight: l.id === 'common' ? 700 : 500 }}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={() => setPicking(!picking)}
+          aria-label="업무 추가"
+          style={{ width: 56, height: 56, borderRadius: 999, border: 0, background: 'var(--accent)', color: 'var(--accent-text)', fontSize: 28, lineHeight: 1, cursor: 'pointer', boxShadow: '0 8px 24px rgba(0,0,0,.28)', transform: picking ? 'rotate(45deg)' : 'none', transition: 'transform .18s' }}
+        >
+          +
+        </button>
+      </div>
       {adding && (
-        <div style={{ maxWidth: 460, marginBottom: 16 }}>
-          <CardEditor
-            key={adding}
-            card={{ title: '', notes: [], fund: adding }}
-            onCancel={() => setAdding(null)}
-            onSave={(card) => {
-              onAdd(card)
-              setAdding(null)
-            }}
-          />
+        <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ width: 440, maxWidth: '100%' }}>
+            <CardEditor
+              key={adding}
+              card={{ title: '', notes: [], fund: adding }}
+              onCancel={() => setAdding(null)}
+              onSave={(card) => {
+                onAdd(card)
+                setAdding(null)
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -1087,6 +1115,25 @@ export default function WorkApp() {
     </div>
   )
 
+  // 헤더 오른쪽 동그라미 버튼 (대화 · 알림) — 테마 버튼과 같은 모양, 오른쪽 위에 건수 배지
+  const round = (name, icon, badge, key, blink) => (
+    <button
+      key={key}
+      aria-label={name}
+      title={name}
+      onClick={() => {
+        setPanel(key)
+        setChatOpen(true)
+        if (key === 'notice' && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission()
+      }}
+      style={{ position: 'relative', width: mobile ? 36 : 42, height: mobile ? 36 : 42, flex: 'none', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', boxShadow: 'var(--shadow)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)', animation: blink ? 'hyBlink 1s ease-in-out infinite' : 'none' }}
+    >
+      {icon}
+      {badge > 0 && (
+        <span style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999, background: RED, color: '#fff', font: `700 11px ${MONO}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badge}</span>
+      )}
+    </button>
+  )
   const seg = (key, text, badge) => (
     <button
       onClick={() => {
@@ -1169,16 +1216,25 @@ export default function WorkApp() {
           >
             {theme === 'dark' ? <IconSun /> : <IconMoon />}
           </button>
-          <button
-            style={{ ...btn('solid'), borderRadius: 999, animation: unseen.length ? 'hyBlink 1s ease-in-out infinite' : 'none' }}
-            onClick={() => {
-              if (unseen.length) setPanel('notice')
-              setChatOpen(true)
-            }}
-          >
-            대화 · 알림
-            {todo > 0 && <span style={{ ...chip('#fff', RED), marginLeft: 7 }}>{todo}</span>}
-          </button>
+          {round(
+            '대화',
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.9 8.9 0 0 1-3.6-.8L3 20.5l1.6-4.6A8 8 0 0 1 3.5 11.5 8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
+            </svg>,
+            todo - pendingMail,
+            'chat',
+            false,
+          )}
+          {round(
+            '알림',
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+            </svg>,
+            pendingMail,
+            'notice',
+            unseen.length > 0,
+          )}
         </header>
         {mobile && (
           <nav style={{ flex: 'none', display: 'flex', gap: 6, padding: '0 14px 10px', overflowX: 'auto' }}>
