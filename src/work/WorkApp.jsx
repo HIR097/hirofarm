@@ -32,11 +32,11 @@ const md = (d) => `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6
 
 // 주기표에서 그 날짜에 걸리는 항목. day 31 은 말일로 본다.
-function scheduleOn(date) {
+function scheduleOn(date, retired = {}) {
   const m = date.getMonth() + 1
   const last = new Date(date.getFullYear(), m, 0).getDate()
   return DATA.schedule.filter(
-    (s) => (s.months.length === 0 || s.months.includes(m)) && Math.min(s.day, last) === date.getDate(),
+    (s) => !retired[s.id] && (s.months.length === 0 || s.months.includes(m)) && Math.min(s.day, last) === date.getDate(),
   )
 }
 
@@ -513,7 +513,7 @@ function Notices({ today, decisions, onAdd, onSkip, onUndo }) {
 
 // ── 대화창 ───────────────────────────────────────────────────
 // 주기표·업무현황 기한을 보고 "했어?" 를 묻는다. 안 했다고 한 건은 7일 동안 계속 다시 묻는다.
-function buildChat(today, cards, answers, pendingMail) {
+function buildChat(today, cards, answers, pendingMail, retired = {}) {
   const t = ymd(today)
   const out = [{ say: `하윤, ${today.getMonth() + 1}월 ${today.getDate()}일 ${DOW[today.getDay()]}요일이야. 오늘 챙길 것부터 볼게.` }]
   const ask = (key, text, yes, no, extra) => out.push({ key, ask: text, yes, no, ...extra })
@@ -522,10 +522,10 @@ function buildChat(today, cards, answers, pendingMail) {
   // 지난 7일 중 "했어" 가 안 찍힌 주기표 항목
   for (let i = 7; i >= 1; i--) {
     const d = addDays(today, -i)
-    for (const s of scheduleOn(d)) {
+    for (const s of scheduleOn(d, retired)) {
       const key = `${s.id}@${ymd(d)}`
       if (answers[key] === 'yes') continue
-      ask(key, `${md(d)} ${s.title} — ${s.direct ? '지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건인데, 지급했어?' : '이거 했어?'}`, ...verb(s), { late: true })
+      ask(key, `${md(d)} ${s.title} — ${s.direct ? '지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건인데, 지급했어?' : '이거 했어?'}`, ...verb(s), { late: true, sid: s.id })
     }
   }
   // 기한 지난 업무현황 카드
@@ -534,8 +534,8 @@ function buildChat(today, cards, answers, pendingMail) {
     ask(`${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — ${md(fromYmd(c.due))}까지였어. 끝냈어?`, '끝냈어', '아직', { late: true, card: c.id })
   }
   // 오늘
-  for (const s of scheduleOn(today)) {
-    ask(`${s.id}@${t}`, `오늘 ${s.title} ${s.direct ? '— 지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건이야. 지급했어?' : '하는 날이야. 했어?'}`, ...verb(s))
+  for (const s of scheduleOn(today, retired)) {
+    ask(`${s.id}@${t}`, `오늘 ${s.title} ${s.direct ? '— 지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건이야. 지급했어?' : '하는 날이야. 했어?'}`, ...verb(s), { sid: s.id })
   }
   for (const c of cards) {
     if (c.status !== 'done' && c.due === t) ask(`${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 오늘까지야. 끝냈어?`, '끝냈어', '아직', { card: c.id })
@@ -549,9 +549,9 @@ function buildChat(today, cards, answers, pendingMail) {
   }
   for (const d of span) {
     const when = ymd(d) === ymd(addDays(today, 1)) ? `내일 ${md(d)}` : md(d)
-    for (const s of scheduleOn(d)) {
+    for (const s of scheduleOn(d, retired)) {
       const wk = isWeekend(d) ? ' 주말이라 응당일 다시 확인해.' : ''
-      ask(`prep:${s.id}@${ymd(d)}`, `${when} ${s.title}${s.direct ? ' (직접 지급)' : ''} 있어.${wk} 준비됐어?`, '준비 끝', '아직')
+      ask(`prep:${s.id}@${ymd(d)}`, `${when} ${s.title}${s.direct ? ' (직접 지급)' : ''} 있어.${wk} 준비됐어?`, '준비 끝', '아직', { sid: s.id })
     }
     for (const c of cards) {
       if (c.status !== 'done' && c.due === ymd(d)) ask(`prep:${c.id}@${ymd(d)}`, `${when}까지 [${LANE[c.fund]}] ${c.title}. 준비됐어?`, '준비 끝', '아직')
@@ -563,10 +563,13 @@ function buildChat(today, cards, answers, pendingMail) {
   const soon = []
   for (let i = span.length + 1; i <= 14; i++) {
     const d = addDays(today, i)
-    for (const s of scheduleOn(d)) soon.push(`${md(d)} ${s.title}${s.direct ? ' · 직접 지급' : ''}${isWeekend(d) ? ' · 주말' : ''}`)
+    for (const s of scheduleOn(d, retired)) soon.push(`${md(d)} ${s.title}${s.direct ? ' · 직접 지급' : ''}${isWeekend(d) ? ' · 주말' : ''}`)
     for (const c of cards) if (c.status !== 'done' && c.due === ymd(d)) soon.push(`${md(d)} [${LANE[c.fund]}] ${c.title}`)
   }
   if (soon.length) out.push({ say: '2주 안에 오는 것들이야.', list: soon })
+  // 사용자가 "이제 없는 업무" 라고 한 주기 항목 — 되살릴 수 있게 보여 준다
+  const gone = DATA.schedule.filter((s) => retired[s.id])
+  if (gone.length) out.push({ say: '이제 안 챙기기로 한 주기 업무야.', gone })
   if (pendingMail) out.push({ say: `알림 센터에 메일 ${pendingMail}건이 네 판단을 기다리고 있어.`, go: 'notice' })
   return out
 }
@@ -612,8 +615,8 @@ async function askAI(talk, context) {
   return text
 }
 
-function Chat({ today, setToday, cards, answers, onAnswer, pendingMail, onGo, talk, setTalk }) {
-  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail), [today, cards, answers, pendingMail])
+function Chat({ today, setToday, cards, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire }) {
+  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired), [today, cards, answers, pendingMail, retired])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const end = useRef(null)
@@ -633,7 +636,7 @@ function Chat({ today, setToday, cards, answers, onAnswer, pendingMail, onGo, ta
       '진행 중 업무:',
       ...cards.filter((c) => c.status !== 'done').map((c) => `- [${LANE[c.fund]}] ${c.title} (${STATUS[c.status].label}${c.due ? ', 기한 ' + c.due : ''})${c.notes?.length ? ' / ' + c.notes.join(' / ') : ''}`),
       '앞으로 31일 주기표:',
-      ...Array.from({ length: 32 }, (_, i) => addDays(today, i)).flatMap((d) => scheduleOn(d).map((s) => `- ${ymd(d)}(${DOW[d.getDay()]}) ${s.title}${s.direct ? ' — 직접 지급' : ''}`)),
+      ...Array.from({ length: 32 }, (_, i) => addDays(today, i)).flatMap((d) => scheduleOn(d, retired).map((s) => `- ${ymd(d)}(${DOW[d.getDay()]}) ${s.title}${s.direct ? ' — 직접 지급' : ''}`)),
       '오늘 물어본 것과 답:',
       ...msgs.filter((m) => m.key).map((m) => `- ${m.ask} → ${answers[m.key] === 'yes' ? m.yes : answers[m.key] === 'no' ? m.no : '답 안 함'}`),
       '판단 기다리는 메일:',
@@ -677,6 +680,14 @@ function Chat({ today, setToday, cards, answers, onAnswer, pendingMail, onGo, ta
                     ))}
                   </div>
                 )}
+                {m.gone?.map((g) => (
+                  <div key={g.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, fontSize: 12.5, color: 'var(--text-2)' }}>
+                    <span style={{ flex: 1 }}>· {g.title}</span>
+                    <button style={{ ...btn(), padding: '3px 9px', fontSize: 12 }} onClick={() => onRetire(g.id, false)}>
+                      되살리기
+                    </button>
+                  </div>
+                ))}
                 {m.go && (
                   <div style={{ marginTop: 8 }}>
                     <button style={{ ...btn(), padding: '5px 11px', fontSize: 12.5 }} onClick={() => onGo(m.go)}>
@@ -699,6 +710,15 @@ function Chat({ today, setToday, cards, answers, onAnswer, pendingMail, onGo, ta
                     <button style={{ ...btn(), padding: '6px 14px' }} onClick={() => onAnswer(m, 'no')}>
                       {m.no}
                     </button>
+                    {m.sid && (
+                      <button
+                        style={{ ...btn(), padding: '6px 10px', border: 0, background: 'transparent', color: 'var(--text-3)', fontWeight: 500 }}
+                        title="매각·종결 등으로 이 주기 업무가 없어졌으면 누르세요. 다시 묻지 않습니다"
+                        onClick={() => onRetire(m.sid, true)}
+                      >
+                        이제 없는 업무
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -766,7 +786,7 @@ export default function WorkApp() {
   )
   const pendingMail = DATA.inbox.filter((m) => !st.inbox[m.id]).length
   // 버튼 배지 = 답 안 한 질문 + 판단 기다리는 메일
-  const todo = pendingMail + buildChat(today, cards, st.answers, 0).filter((m) => m.key && !st.answers[m.key]).length
+  const todo = pendingMail + buildChat(today, cards, st.answers, 0, st.retired).filter((m) => m.key && !st.answers[m.key]).length
   const setStatus = (id, status) => setSt((s) => ({ ...s, status: { ...s.status, [id]: status } }))
 
   const addFromMail = (m, fund) =>
@@ -782,6 +802,7 @@ export default function WorkApp() {
       delete inbox[m.id]
       return { ...s, inbox, added: s.added.filter((c) => c.id !== 'a_' + m.id) }
     })
+  const retire = (sid, on) => setSt((s) => ({ ...s, retired: { ...s.retired, [sid]: on } }))
   const answer = (m, v) =>
     setSt((s) => {
       const answers = { ...s.answers }
@@ -840,7 +861,7 @@ export default function WorkApp() {
         </button>
       </div>
       {panel === 'chat' ? (
-        <Chat today={today} setToday={setToday} cards={cards} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} />
+        <Chat today={today} setToday={setToday} cards={cards} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
       ) : (
         <Notices today={today} decisions={st.inbox} onAdd={addFromMail} onSkip={skipMail} onUndo={undoMail} />
       )}
