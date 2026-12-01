@@ -466,6 +466,47 @@ function Routines({ data, isMobile }) {
   )
 }
 
+// ── 영양제 · 복약 — 하루 순서대로, 상태 태그(먹는 중 / 후보 / 확인 필요 / 안 먹음) ──
+const SUPP_TAG = {
+  on: ['먹는 중', GREEN, 'rgba(34,197,94,.12)'],
+  cand: ['후보', 'var(--text-2)', 'var(--bg2)'],
+  ask: ['확인 필요', AMBER, AMBER_BG],
+  off: ['안 먹음', RED, RED_BG],
+}
+function Supplements({ data, isMobile }) {
+  return (
+    <Card>
+      <CardHead title="영양제 · 복약" caption={`${data.asof} 기준 · 하루 순서`} />
+      <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: '11px 14px', fontSize: 12.5, lineHeight: 1.55, marginBottom: 6 }}>
+        <div style={{ fontWeight: 600 }}>{data.meds}</div>
+        <div style={{ color: 'var(--text-3)', marginTop: 4 }}>{data.note}</div>
+      </div>
+      {data.items.map((it, i) => {
+        const [label, color, bg] = SUPP_TAG[it.s] || SUPP_TAG.cand
+        return (
+          <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 2px', borderTop: '1px solid var(--line)', flexWrap: 'wrap', opacity: it.s === 'off' ? 0.75 : 1 }}>
+            <span style={{ font: "600 11px 'JetBrains Mono'", color: 'var(--text-3)', width: isMobile ? 82 : 104, flex: 'none' }}>{it.t}</span>
+            <span style={{ fontSize: 13.5, fontWeight: 600, textDecoration: it.s === 'off' ? 'line-through' : 'none' }}>{it.n}</span>
+            <span style={{ font: "600 10px 'JetBrains Mono'", padding: '2px 7px', borderRadius: 7, background: bg, color, flex: 'none' }}>{label}</span>
+            <span style={{ fontSize: 12, color: 'var(--text-2)', flex: 1, minWidth: isMobile ? '100%' : 200, lineHeight: 1.5 }}>{it.note}</span>
+          </div>
+        )
+      })}
+      {data.rules?.length > 0 && (
+        <div style={{ marginTop: 10, background: RED_BG, borderRadius: 12, padding: '11px 14px' }}>
+          <div style={{ font: "600 11px 'JetBrains Mono'", color: RED, marginBottom: 5 }}>취침 약 규칙</div>
+          {data.rules.map((r, i) => (
+            <div key={i} style={{ display: 'flex', gap: 8, fontSize: 12.5, color: 'var(--text-2)', padding: '3px 0', lineHeight: 1.55 }}>
+              <span style={{ font: "700 11px 'JetBrains Mono'", color: RED, flex: 'none' }}>{i + 1}</span>
+              <span>{r}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
+}
+
 export default function Body() {
   const data = (typeof window !== 'undefined' && window.__HY_DATA__?.body) || null
   const isMobile = useIsMobile()
@@ -662,6 +703,9 @@ export default function Body() {
           </div>
         )}
       </Card>
+
+      {/* ── 영양제 · 복약 (26-12-01) — 내용은 secure/body.js 의 supplements ── */}
+      {data.supplements && <Supplements data={data.supplements} isMobile={isMobile} />}
 
       {/* ── 3. 참고 체형과의 갭 ── */}
       <Card>
