@@ -295,8 +295,8 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
 
   return (
     <div>
-      <style>{`.hy-card{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s}
-.hy-card:hover{transform:translateY(-3px) scale(1.012);filter:drop-shadow(0 10px 14px rgba(20,25,50,.16));z-index:2}
+      <style>{`.hy-card{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s,background .16s;border-radius:0}
+.hy-card:hover{transform:translateX(4px) scale(1.012);background:var(--surface)!important;box-shadow:0 8px 22px rgba(20,25,50,.13);border-radius:10px;z-index:2}
 .hy-card .hy-act{opacity:0;transition:opacity .15s}
 .hy-card:hover .hy-act{opacity:1}
 @media (hover:none){.hy-card .hy-act{opacity:1}}`}</style>
@@ -403,7 +403,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                   +
                 </button>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {list.length === 0 && <div style={{ fontSize: 13, color: 'var(--text-3)', padding: '12px 4px' }}>남은 업무 없음</div>}
                 {list.map((c, ci) => {
                   const s = STATUS[c.status]
@@ -450,9 +450,15 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         e.stopPropagation()
                         drop(lane.id, list, c)
                       }}
-                      style={{ position: 'relative', padding: '12px 13px', borderRadius: 14, border: `2px solid ${isUrgent(c) ? RED : 'var(--edge)'}`, background: 'var(--surface)', boxShadow: `0 4px 0 ${isUrgent(c) ? RED : 'var(--edge)'}`, cursor: 'pointer', animationDelay: Math.min(ci, 12) * 30 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.45 : 1, ...(over === c.id && drag !== c.id ? { boxShadow: `0 -2px 0 ${BLUE}` } : null) }}
+                      style={{ position: 'relative', padding: '11px 10px 11px 12px', borderBottom: '1px solid var(--line)', borderLeft: `3px solid ${isUrgent(c) ? RED : 'transparent'}`, background: isUrgent(c) ? 'var(--urgent-bg)' : 'transparent', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 30 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.45 : 1, ...(over === c.id && drag !== c.id ? { boxShadow: `0 -2px 0 ${BLUE}` } : null) }}
                     >
                       <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
+                        <button
+                          onClick={() => onCycle(c.id, NEXT_STATUS[c.status])}
+                          title={`${s.label} — 누르면 할 일 → 회신 대기 → 완료 순으로 바뀝니다`}
+                          aria-label={s.label}
+                          style={{ flex: 'none', width: 16, height: 16, marginTop: 2, padding: 0, borderRadius: 999, cursor: 'pointer', border: `1.8px solid ${isUrgent(c) ? RED : isWait(c) ? 'var(--text-3)' : 'var(--accent)'}`, background: isWait(c) ? 'var(--text-3)' : 'transparent' }}
+                        />
                         <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
                         {c.due && (
                           <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: c.due < ymd(today) && !isWait(c) ? RED : 'var(--text-2)' }}>
@@ -462,7 +468,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         )}
                       </div>
                       {c.notes?.length > 0 && (
-                        <ul style={{ margin: '5px 0 0 0', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
+                        <ul style={{ margin: '5px 0 0 25px', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
                           {c.notes.map((n, i) => (
                             <li key={i} style={{ display: 'flex', gap: 6 }}>
                               <span style={{ color: 'var(--text-3)' }}>·</span>
@@ -472,14 +478,12 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         </ul>
                       )}
                       {/* 꼬리표와 동작 — 꼬리표는 있을 때만, 삭제·초안 버튼은 마우스를 올렸을 때만 보인다 */}
-                      <button className="hy-act" onClick={() => onDelete(c)} title="카드 삭제" style={{ position: 'absolute', right: 9, bottom: 10, border: 0, background: 'transparent', color: 'var(--text-3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 6px' }}>
+                      <button className="hy-act" onClick={() => onDelete(c)} title="카드 삭제" style={{ position: 'absolute', right: 8, bottom: 7, border: 0, background: 'var(--surface)', borderRadius: 6, color: 'var(--text-3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 6px' }}>
                         삭제
                       </button>
-                      {(
-                      <div style={{ display: 'flex', gap: 8, margin: '9px 44px 0 0', alignItems: 'center', fontSize: 12 }}>
-                        <button onClick={() => onCycle(c.id, NEXT_STATUS[c.status])} title="누르면 할 일 → 회신 대기 → 완료 순으로 바뀝니다" style={{ ...chip(isWait(c) ? 'var(--text-2)' : 'var(--accent)', isWait(c) ? 'var(--surface2)' : 'color-mix(in srgb, var(--accent) 10%, transparent)'), border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
-                          {s.label}
-                        </button>
+                      {(isWait(c) || c.urgent || c.fromMail || hasMore) && (
+                      <div style={{ display: 'flex', gap: 8, margin: '5px 44px 0 25px', alignItems: 'center', fontSize: 12 }}>
+                        {isWait(c) ? <span style={{ color: 'var(--text-2)', fontWeight: 600 }}>회신 대기</span> : null}
                         {c.urgent && <span style={{ color: RED, fontWeight: 800 }}>급함</span>}
                         {c.fromMail && <span style={{ color: 'var(--text-3)' }}>메일에서</span>}
                         <div style={{ flex: 1 }} />
@@ -1424,8 +1428,8 @@ export default function WorkApp() {
         ...buildCssVars(theme, accent),
         // 이지스 남색을 강조색으로, 급함은 버건디. 바탕은 토스처럼 밝은 회색 위 흰 면
         ...(theme === 'dark'
-          ? { '--accent': '#a9b6ea', '--accent-text': '#0e1124', '--urgent': '#f0739a', '--urgent-bg': 'rgba(240,115,154,.13)', '--edge': '#2c2c33' }
-          : { '--accent': '#2D375A', '--accent-text': '#ffffff', '--urgent': '#8C1D40', '--urgent-bg': 'rgba(140,29,64,.07)', '--bg': '#f2f4f6', '--bg2': '#f7f8fa', '--line': '#e5e8eb', '--edge': '#dfe3e8', '--text': '#191f28', '--text-2': '#6b7684', '--text-3': '#aeb5bc' }),
+          ? { '--accent': '#a9b6ea', '--accent-text': '#0e1124', '--urgent': '#f0739a', '--urgent-bg': 'rgba(240,115,154,.13)' }
+          : { '--accent': '#2D375A', '--accent-text': '#ffffff', '--urgent': '#8C1D40', '--urgent-bg': 'rgba(140,29,64,.07)', '--bg': '#f2f4f6', '--bg2': '#f7f8fa', '--line': '#e5e8eb', '--text': '#191f28', '--text-2': '#6b7684', '--text-3': '#aeb5bc' }),
         // 엑셀처럼 한 화면에 많이 보이게 전체를 줄인다 (모바일은 그대로)
         zoom: mobile ? 1 : 0.84,
         display: 'flex',
