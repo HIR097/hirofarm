@@ -220,14 +220,7 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
   const [picking, setPicking] = useState(false) // 오른쪽 아래 + 를 눌러 펀드를 고르는 중
   const [filter, setFilter] = useState('all')
   const [open, setOpen] = useState(null)
-  const t = ymd(today)
   const live = cards.filter((c) => c.status !== 'done')
-  const stats = [
-    ['진행 중', live.length],
-    ['기한 지남', live.filter((c) => c.due && c.due < t).length, RED],
-    ['7일 내 기한', live.filter((c) => c.due && c.due >= t && c.due <= ymd(addDays(today, 7))).length, BLUE],
-    ['회신 대기', live.filter((c) => c.status === 'wait').length, AMBER],
-  ]
   // 급한 카드 = 급함 표시(그룹장 지시 등)이거나 기한이 내일까지(지난 것 포함) → 빨간 굵은 테두리, 열 맨 위
   const soon = ymd(addDays(today, 1))
   const isUrgent = (c) => (c.urgent || (c.due && c.due <= soon) ? 1 : 0)
@@ -235,16 +228,7 @@ function Board({ cards, today, onCycle, onDelete, onEdit, onAdd }) {
 
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 12 }}>
-        {stats.map(([name, n, color]) => (
-          <div key={name} style={{ ...cardBox, padding: '14px 16px' }}>
-            <div style={label}>{name}</div>
-            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4, color: n && color ? color : 'var(--text)' }}>{n}</div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, margin: '16px 0 14px', alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, margin: '2px 0 14px', alignItems: 'center' }}>
         {[{ id: 'all', label: '전체' }, ...DATA.lanes.filter((l) => cards.some((c) => c.fund === l.id))].map((l) => (
           <button
             key={l.id}
