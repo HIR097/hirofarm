@@ -1178,8 +1178,19 @@ export default function WorkApp() {
         paddingTop: 'env(safe-area-inset-top)',
       }}
     >
-      {!mobile && sideOpen === 'open' && (
-        <aside style={{ width: 220, flex: 'none', display: 'flex', flexDirection: 'column', padding: '24px 16px', borderRight: '1px solid var(--line)', background: 'var(--bg2)' }}>
+      {/* 왼쪽 메뉴 — 접을 때 폭이 0으로 줄며 밀려 들어간다. 안쪽은 폭을 고정해 글자가 찌그러지지 않게 한다 */}
+      {!mobile && (
+        <aside
+          style={{
+            width: sideOpen === 'open' ? 220 : 0,
+            flex: 'none',
+            overflow: 'hidden',
+            borderRight: sideOpen === 'open' ? '1px solid var(--line)' : '0 solid transparent',
+            background: 'var(--bg2)',
+            transition: 'width .28s cubic-bezier(.2,.8,.2,1)',
+          }}
+        >
+          <div style={{ width: 220, height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: '24px 16px', transform: sideOpen === 'open' ? 'none' : 'translateX(-220px)', transition: 'transform .28s cubic-bezier(.2,.8,.2,1)' }}>
           <div style={{ padding: '4px 8px 18px' }}>
             <span style={{ fontSize: 15, fontWeight: 800, letterSpacing: '.12em' }}>HIRO</span>
             <span style={{ ...label, marginLeft: 8 }}>IGIS</span>
@@ -1194,6 +1205,7 @@ export default function WorkApp() {
           <div style={{ flex: 1 }} />
           <div style={{ padding: '4px 13px', fontSize: 11.5, color: 'var(--text-3)' }}>{synced ? '기기 간 동기화 켜짐' : '동기화 꺼짐 — 개인 페이지 설정에서 로그인'}</div>
           {side('잠그기', lockNow)}
+          </div>
         </aside>
       )}
 
