@@ -49,6 +49,8 @@ export default function App() {
     <div
       style={{
         ...buildCssVars(theme, accent),
+        // 글씨·간격을 한 단계 줄여 한 화면에 더 많이 보이게 한다 (모바일은 그대로)
+        zoom: isMobile ? 1 : 0.88,
         display: 'flex',
         height: '100%',
         width: '100%',

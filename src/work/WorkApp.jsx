@@ -673,7 +673,7 @@ function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
 
 // ── 대화창 ───────────────────────────────────────────────────
 // 주기표·업무현황 기한을 보고 "했어?" 를 묻는다. 안 했다고 한 건은 7일 동안 계속 다시 묻는다.
-function buildChat(today, cards, answers, pendingMail, retired = {}) {
+function buildChat(today, cards, answers, pendingMail, retired = {}, mails = []) {
   const t = ymd(today)
   const out = [{ say: `하윤, 히로야. ${today.getMonth() + 1}월 ${today.getDate()}일 ${DOW[today.getDay()]}요일이야. 오늘 챙길 것부터 볼게.` }]
   const ask = (key, text, yes, no, extra) => out.push({ key, ask: text, yes, no, ...extra })
@@ -726,6 +726,11 @@ function buildChat(today, cards, answers, pendingMail, retired = {}) {
       if (c.status !== 'done' && c.due === ymd(d)) ask(`prep:${c.id}@${ymd(d)}`, `${when}까지 [${LANE[c.fund]}] ${c.title}. 준비됐어?`, '준비 끝', '아직')
     }
   }
+  // 최종 확인 — 회신 초안이 있는데 아직 '할 일' 인 카드는 보냈는지, '회신 대기' 카드는 답이 왔는지 매일 묻는다
+  for (const c of cards) {
+    if (c.status === 'todo' && c.draft) ask(`sent:${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 회신 메일 보냈어?`, '보냈어', '아직', { set: { id: c.id, status: 'wait' } })
+    if (c.status === 'wait') ask(`back:${c.id}@${t}`, `[${LANE[c.fund]}] ${c.title} — 기다리던 회신 왔어?`, '왔어', '아직', { set: { id: c.id, status: 'todo' } })
+  }
   if (out.length === 1) out.push({ say: '주기표상 오늘·내일 챙길 건 없어.' })
 
   // 앞으로 14일
@@ -739,7 +744,9 @@ function buildChat(today, cards, answers, pendingMail, retired = {}) {
   // 사용자가 "이제 없는 업무" 라고 한 주기 항목 — 되살릴 수 있게 보여 준다
   const gone = DATA.schedule.filter((s) => retired[s.id])
   if (gone.length) out.push({ say: '이제 안 챙기기로 한 주기 업무야.', gone })
-  if (pendingMail) out.push({ say: `알림 센터에 메일 ${pendingMail}건이 네 판단을 기다리고 있어.`, go: 'notice' })
+  // 알림에서 아직 분류(올림/안 올림)하지 않은 메일 — 하나씩 짚어 준다
+  for (const m of mails.slice(0, 8)) out.push({ say: `아직 판단 안 한 메일이야: [${LANE[m.fund] || '미분류'}] ${m.subject}`, go: 'notice' })
+  if (pendingMail > mails.slice(0, 8).length) out.push({ say: `알림 센터에 메일 ${pendingMail}건이 네 판단을 기다리고 있어.`, go: 'notice' })
   return out
 }
 
@@ -823,8 +830,9 @@ async function askAI(talk, context) {
   return { text, calls }
 }
 
-function Chat({ today, setToday, cards, history, inbox, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire, onAct }) {
-  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired), [today, cards, answers, pendingMail, retired])
+function Chat({ today, setToday, cards, history, inbox, decided, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire, onAct }) {
+  const waiting = useMemo(() => inbox.filter((m) => !decided[m.id]), [inbox, decided])
+  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired, waiting), [today, cards, answers, pendingMail, retired, waiting])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [replyTo, setReplyTo] = useState(null) // 답장할 질문 (카톡 답장처럼 말풍선을 눌러 고른다)
@@ -1199,7 +1207,8 @@ export default function WorkApp() {
       if (m.alias && v === 'yes') answers[m.alias] = 'yes'
       else delete answers[m.key]
       // "끝냈어" 라고 답한 카드는 업무현황에서도 완료로 바꾼다
-      const status = m.card && v === 'yes' ? { ...s.status, [m.card]: 'done' } : s.status
+      // '보냈어' → 회신 대기, '왔어' → 다시 할 일 (m.set), '끝냈어' → 완료 (m.card)
+      const status = v !== 'yes' ? s.status : m.set ? { ...s.status, [m.set.id]: m.set.status } : m.card ? { ...s.status, [m.card]: 'done' } : s.status
       const doneAt = m.card && v === 'yes' ? { ...s.doneAt, [m.card]: ymd(new Date()) } : s.doneAt
       return { ...s, answers, status, doneAt }
     })
@@ -1234,6 +1243,22 @@ export default function WorkApp() {
   )
 
   // 헤더 오른쪽 동그라미 버튼 (대화 · 알림) — 테마 버튼과 같은 모양, 오른쪽 위에 건수 배지
+  // 답 안 한 질문이 있으면 20분마다 히로가 먼저 말을 건다 — 대화 패널을 열고, 권한이 있으면 시스템 알림도 띄운다
+  const openQ = todo - pendingMail
+  const [nudge, setNudge] = useState(false)
+  useEffect(() => {
+    if (!openQ) return setNudge(false)
+    const t = setInterval(() => {
+      setNudge(true)
+      if (!confirms.length && !needsOpen && !document.hidden) {
+        setPanel('chat')
+        setChatOpen(true)
+      } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('히로', { body: `아직 답 안 한 확인이 ${openQ}개 있어.` })
+      }
+    }, 20 * 60000)
+    return () => clearInterval(t)
+  }, [openQ, confirms.length, needsOpen])
   const round = (name, icon, badge, key, blink) => (
     <button
       key={key}
@@ -1242,6 +1267,7 @@ export default function WorkApp() {
       onClick={() => {
         setPanel(key)
         setChatOpen(true)
+        if (key === 'chat') setNudge(false)
         if (key === 'notice' && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission()
       }}
       style={{ position: 'relative', width: mobile ? 36 : 42, height: mobile ? 36 : 42, flex: 'none', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', boxShadow: 'var(--shadow)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)', animation: blink ? 'hyBlink 1s ease-in-out infinite' : 'none' }}
@@ -1275,7 +1301,7 @@ export default function WorkApp() {
         </button>
       </div>
       {panel === 'chat' ? (
-        <Chat today={today} setToday={setToday} cards={cards} history={history} inbox={inbox} onAct={act} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
+        <Chat today={today} setToday={setToday} cards={cards} history={history} inbox={inbox} decided={st.inbox} onAct={act} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
       ) : (
         <Notices today={today} inbox={inbox} decisions={st.inbox} onAdd={addFromMail} onSkip={skipMail} onUndo={undoMail} />
       )}
@@ -1370,7 +1396,7 @@ export default function WorkApp() {
             </svg>,
             todo - pendingMail,
             'chat',
-            false,
+            nudge,
           )}
           {round(
             '알림',
