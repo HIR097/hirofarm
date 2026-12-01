@@ -133,7 +133,8 @@ const STATUS = {
   wait: { label: '회신 대기', color: AMBER, bg: 'rgba(217,138,0,.13)' },
   done: { label: '완료', color: 'var(--text-3)', bg: 'var(--surface2)' },
 }
-const NEXT_STATUS = { todo: 'wait', wait: 'done', done: 'todo' }
+// 동그라미는 할 일 ↔ 회신 대기만 오간다. 완료는 사라지는 동작이라 따로 '완료' 버튼으로 한다
+const NEXT_STATUS = { todo: 'wait', wait: 'todo', done: 'todo' }
 
 // 회신 초안 + 첨부 목록 + 다음 액션
 function NextAction({ item, compact }) {
@@ -455,7 +456,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                       <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
                         <button
                           onClick={() => onCycle(c.id, NEXT_STATUS[c.status])}
-                          title={`${s.label} — 누르면 할 일 → 회신 대기 → 완료 순으로 바뀝니다`}
+                          title={isWait(c) ? '회신 대기 — 누르면 다시 할 일로' : '할 일 — 누르면 회신 대기로'}
                           aria-label={s.label}
                           style={{ flex: 'none', width: 16, height: 16, marginTop: 2, padding: 0, borderRadius: 999, cursor: 'pointer', border: `1.8px solid ${isUrgent(c) ? RED : isWait(c) ? 'var(--text-3)' : 'var(--accent)'}`, background: isWait(c) ? 'var(--text-3)' : 'transparent' }}
                         />
@@ -478,11 +479,16 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         </ul>
                       )}
                       {/* 꼬리표와 동작 — 꼬리표는 있을 때만, 삭제·초안 버튼은 마우스를 올렸을 때만 보인다 */}
-                      <button className="hy-act" onClick={() => onDelete(c)} title="카드 삭제" style={{ position: 'absolute', right: 8, bottom: 7, border: 0, background: 'var(--surface)', borderRadius: 6, color: 'var(--text-3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 6px' }}>
-                        삭제
-                      </button>
+                      <div className="hy-act" style={{ position: 'absolute', right: 8, bottom: 7, display: 'flex', gap: 4, background: 'var(--surface)', borderRadius: 7, padding: '1px 3px' }}>
+                        <button onClick={() => onCycle(c.id, 'done')} title="끝난 업무 — 화면에서 사라지고 기록만 남습니다" style={{ border: 0, background: 'transparent', color: 'var(--accent)', fontWeight: 800, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 5px' }}>
+                          완료
+                        </button>
+                        <button onClick={() => onDelete(c)} title="카드 삭제" style={{ border: 0, background: 'transparent', color: 'var(--text-3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 5px' }}>
+                          삭제
+                        </button>
+                      </div>
                       {(isWait(c) || c.urgent || c.fromMail || hasMore) && (
-                      <div style={{ display: 'flex', gap: 8, margin: '5px 44px 0 25px', alignItems: 'center', fontSize: 12 }}>
+                      <div style={{ display: 'flex', gap: 8, margin: '5px 84px 0 25px', alignItems: 'center', fontSize: 12 }}>
                         {isWait(c) ? <span style={{ color: 'var(--text-2)', fontWeight: 600 }}>회신 대기</span> : null}
                         {c.urgent && <span style={{ color: RED, fontWeight: 800 }}>급함</span>}
                         {c.fromMail && <span style={{ color: 'var(--text-3)' }}>메일에서</span>}
