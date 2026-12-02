@@ -298,6 +298,8 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
     <div>
       <style>{`.hy-card{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s,background .16s;border-radius:0}
 .hy-card:hover{transform:translateX(4px) scale(1.012);background:var(--surface)!important;box-shadow:0 8px 22px rgba(20,25,50,.13);border-radius:10px;z-index:2}
+.hy-dot:hover{background:color-mix(in srgb, var(--accent) 10%, transparent)!important}
+.hy-dot:hover span{transform:scale(1.15)}
 .hy-card .hy-act{opacity:0;transition:opacity .15s}
 .hy-card:hover .hy-act{opacity:1}
 @media (hover:none){.hy-card .hy-act{opacity:1}}`}</style>
@@ -458,8 +460,12 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                           onClick={() => onCycle(c.id, NEXT_STATUS[c.status])}
                           title={isWait(c) ? '회신 대기 — 누르면 다시 할 일로' : '할 일 — 누르면 회신 대기로'}
                           aria-label={s.label}
-                          style={{ flex: 'none', width: 16, height: 16, marginTop: 2, padding: 0, borderRadius: 999, cursor: 'pointer', border: `1.8px solid ${isUrgent(c) ? RED : isWait(c) ? 'var(--text-3)' : 'var(--accent)'}`, background: isWait(c) ? 'var(--text-3)' : 'transparent' }}
-                        />
+                          className="hy-dot"
+                          // 보이는 동그라미는 16px 그대로, 눌리는 범위는 사방 9px 넓힌 34px (음수 여백으로 자리는 그대로)
+                          style={{ flex: 'none', width: 34, height: 34, margin: '-7px -9px -9px -9px', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
+                        >
+                          <span style={{ width: 16, height: 16, borderRadius: 999, boxSizing: 'border-box', border: `1.8px solid ${isUrgent(c) ? RED : isWait(c) ? 'var(--text-3)' : 'var(--accent)'}`, background: isWait(c) ? 'var(--text-3)' : 'transparent', transition: 'transform .12s' }} />
+                        </button>
                         <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
                         {c.due && (
                           <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: c.due < ymd(today) && !isWait(c) ? RED : 'var(--text-2)' }}>
