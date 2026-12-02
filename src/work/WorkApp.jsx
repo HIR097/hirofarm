@@ -43,6 +43,70 @@ function scheduleOn(date, retired = {}) {
   )
 }
 
+// ── 기기 간 동기화용: 상태에서 바뀐 칸 찾기·덮어쓰기 ──
+// 칸 = [필드] 또는 [필드, 키]. 배열 필드(added·needs)는 항목 id 가 키, 객체 필드(status·edits 등)는 속성 이름이 키.
+const DIRTY = 'hy_work_dirty'
+const isMap = (v) => v && typeof v === 'object' && !Array.isArray(v)
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+function diffPaths(a = {}, b = {}) {
+  const out = []
+  for (const f of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+    const va = a?.[f]
+    const vb = b?.[f]
+    if (same(va, vb)) continue
+    if (Array.isArray(va) || Array.isArray(vb)) {
+      const ma = new Map((va || []).map((x) => [x?.id, x]))
+      const mb = new Map((vb || []).map((x) => [x?.id, x]))
+      for (const id of new Set([...ma.keys(), ...mb.keys()])) if (!same(ma.get(id), mb.get(id))) out.push([f, id])
+    } else if (isMap(va || {}) && isMap(vb || {})) {
+      for (const k of new Set([...Object.keys(va || {}), ...Object.keys(vb || {})])) if (!same(va?.[k], vb?.[k])) out.push([f, k])
+    } else out.push([f])
+  }
+  return out
+}
+// base 를 복사해 paths 에 해당하는 칸만 src 의 값으로 바꾼다 (src 에 없으면 지운다)
+function applyPaths(base, src, paths) {
+  const r = { ...(base || {}) }
+  for (const [f, k] of paths) {
+    if (k === undefined) {
+      if (src && f in src) r[f] = src[f]
+      else delete r[f]
+    } else if (Array.isArray(src?.[f]) || Array.isArray(r[f])) {
+      const item = (src?.[f] || []).find((x) => x?.id === k)
+      const arr = [...(r[f] || [])]
+      const at = arr.findIndex((x) => x?.id === k)
+      if (at >= 0) item ? (arr[at] = item) : arr.splice(at, 1)
+      else if (item) arr.push(item)
+      r[f] = arr
+    } else {
+      const m = { ...(r[f] || {}) }
+      if (src?.[f] && k in src[f]) m[k] = src[f][k]
+      else delete m[k]
+      r[f] = m
+    }
+  }
+  return r
+}
+function readDirty() {
+  try {
+    return JSON.parse(localStorage.getItem(DIRTY)) || []
+  } catch {
+    return []
+  }
+}
+function writeDirty(list) {
+  try {
+    localStorage.setItem(DIRTY, JSON.stringify(list))
+  } catch {
+    /* ignore */
+  }
+}
+function markDirty(paths) {
+  if (!paths.length) return
+  const have = new Set(readDirty().map((x) => JSON.stringify(x)))
+  writeDirty([...readDirty(), ...paths.filter((x) => !have.has(JSON.stringify(x)))])
+}
+
 function useStore(key, initial) {
   const [value, setValue] = useState(() => {
     try {
@@ -1130,12 +1194,17 @@ export default function WorkApp() {
   // status: 카드 상태 덮어쓰기 · added: 알람함에서 올린 카드 · inbox: 메일별 판단 · answers: 대화창 답
   const [st, setSt] = useStore('hy_work_state', { status: {}, added: [], inbox: {}, answers: {} })
 
-  // 내가 누른 변경만 원격에 올린다 (원격에서 받아온 값으로 다시 올리지 않게 구분)
-  const touched = useRef(false)
+  // 내가 바꾼 칸만 원격에 올린다 — 바뀐 칸(dirty)을 기억해 두었다가 원격 최신값 위에 그 칸만 덮어 올린다.
+  // 그래서 오래 열어 둔 기기에서 하나를 눌러도 다른 기기에서 바꾼 내용을 지우지 않는다.
+  const stRef = useRef(st)
+  stRef.current = st
   const stamp = useRef('')
   const change = (fn) => {
-    touched.current = true
-    setSt(fn)
+    setSt((prev) => {
+      const next = typeof fn === 'function' ? fn(prev) : fn
+      markDirty(diffPaths(prev, next))
+      return next
+    })
   }
   // 잘못 눌렀을 때 — 방금 한 일을 한 번 되돌릴 수 있게 직전 상태를 잡아 두고 아래에 알림을 띄운다
   const [undo, setUndo] = useState(null) // { text, prev }
@@ -1149,44 +1218,60 @@ export default function WorkApp() {
     return () => clearTimeout(t)
   }, [undo])
   const [synced, setSynced] = useState(sync.isConfigured() && sync.isLoggedIn())
+  const [syncInfo, setSyncInfo] = useState('') // 마지막 동기화 시각 또는 실패 사유
 
-  // 기기 간 동기화 — 개인 페이지와 같은 Supabase 로그인. 들어올 때와 1분마다 받아오고, 바꾸면 바로 올린다.
-  useEffect(() => {
-    if (!synced) return
+  // 기기 간 동기화 — 개인 페이지와 같은 Supabase 로그인. 들어올 때·화면으로 돌아올 때·1분마다 받아오고, 바꾸면 바로 올린다.
+  // 실패해도 꺼 버리지 않고 30초 뒤 다시 시도한다.
+  const busy = useRef(false)
+  const syncNow = useRef(null)
+  syncNow.current = async () => {
+    if (!synced || busy.current) return
+    busy.current = true
     try {
-      stamp.current = localStorage.getItem('hy_work_stamp') || ''
-    } catch {
-      /* ignore */
-    }
-    const pull = async () => {
-      if (touched.current) return
-      try {
-        const row = await sync.pull('work_state')
-        if (!row || touched.current || !(Date.parse(row.updatedAt) > (Date.parse(stamp.current) || 0))) return
-        stamp.current = row.updatedAt
-        localStorage.setItem('hy_work_stamp', row.updatedAt)
-        setSt(row.value)
-      } catch {
-        setSynced(false)
-      }
-    }
-    pull()
-    const t = setInterval(pull, 60000)
-    return () => clearInterval(t)
-  }, [synced])
-  useEffect(() => {
-    if (!touched.current || !synced) return
-    const t = setTimeout(async () => {
-      try {
+      stamp.current = stamp.current || localStorage.getItem('hy_work_stamp') || ''
+      const row = await sync.pull('work_state')
+      const sent = readDirty()
+      if (!sent.length) {
+        if (row && Date.parse(row.updatedAt) > (Date.parse(stamp.current) || 0)) {
+          stamp.current = row.updatedAt
+          localStorage.setItem('hy_work_stamp', row.updatedAt)
+          setSt((cur) => applyPaths(row.value, cur, readDirty()))
+        }
+      } else {
+        const merged = applyPaths(row?.value || {}, stRef.current, sent)
         const now = new Date().toISOString()
-        await sync.push('work_state', st, now)
+        await sync.push('work_state', merged, now)
         stamp.current = now
         localStorage.setItem('hy_work_stamp', now)
-        touched.current = false
-      } catch {
-        /* 다음 변경 때 다시 */
+        const sentKeys = new Set(sent.map((x) => JSON.stringify(x)))
+        writeDirty(readDirty().filter((x) => !sentKeys.has(JSON.stringify(x))))
+        setSt((cur) => applyPaths(merged, cur, readDirty()))
       }
-    }, 700)
+      setSyncInfo(`동기화 ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`)
+    } catch (e) {
+      setSyncInfo(`동기화 실패 — 30초 뒤 다시 (${String(e.message || e).slice(0, 40)})`)
+      setTimeout(() => syncNow.current(), 30000)
+    } finally {
+      busy.current = false
+    }
+  }
+  useEffect(() => {
+    if (!synced) return
+    const run = () => syncNow.current()
+    run()
+    const t = setInterval(run, 60000)
+    const onVis = () => document.visibilityState === 'visible' && run()
+    window.addEventListener('focus', run)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('focus', run)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [synced])
+  useEffect(() => {
+    if (!synced || !readDirty().length) return
+    const t = setTimeout(() => syncNow.current(), 700)
     return () => clearTimeout(t)
   }, [st, synced])
 
@@ -1480,7 +1565,7 @@ export default function WorkApp() {
             {nav('funds', '자산개요')}
           </nav>
           <div style={{ flex: 1 }} />
-          <div style={{ padding: '4px 13px', fontSize: 11.5, color: 'var(--text-3)' }}>{synced ? '기기 간 동기화 켜짐' : '동기화 꺼짐 — 개인 페이지 설정에서 로그인'}</div>
+          <div style={{ padding: '4px 13px', fontSize: 11.5, color: 'var(--text-3)' }}>{synced ? syncInfo || '기기 간 동기화 켜짐' : '동기화 꺼짐 — 개인 페이지 설정에서 로그인'}</div>
           {side('잠그기', lockNow)}
           </div>
         </aside>
@@ -1619,8 +1704,7 @@ export default function WorkApp() {
           <button
             style={{ border: 0, borderRadius: 9, padding: '6px 13px', fontFamily: 'inherit', fontSize: 13, fontWeight: 800, cursor: 'pointer', background: 'var(--bg)', color: 'var(--text)' }}
             onClick={() => {
-              touched.current = true
-              setSt(undo.prev)
+              change(undo.prev)
               setUndo(null)
             }}
           >
