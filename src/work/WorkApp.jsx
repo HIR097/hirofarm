@@ -469,8 +469,8 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         </button>
                         <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
                         {c.due && (
-                          <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: c.due < ymd(today) && !isWait(c) ? RED : 'var(--text-2)' }}>
-                            {c.due < ymd(today) ? '지남 ' : ''}
+                          <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: BLUE }}>
+                            {c.due < ymd(today) && <span style={{ color: isWait(c) ? 'var(--text-3)' : RED }}>지남 </span>}
                             {md(fromYmd(c.due))}
                           </span>
                         )}
