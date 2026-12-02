@@ -15,10 +15,13 @@ if (window.matchMedia('(display-mode: standalone)').matches || navigator.standal
     void el.offsetHeight
     el.style.display = ''
   }
-  window.addEventListener('resize', () => { maxH = Math.max(maxH, window.innerHeight) })
-  document.addEventListener('focusout', () => setTimeout(heal, 150))
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(heal, 150) })
-  window.addEventListener('pageshow', () => setTimeout(heal, 150))
+  // 키보드가 내려가는 애니메이션이 150ms 보다 길 때가 있어 몇 번 나눠서 다시 잰다
+  const healSoon = () => [150, 450, 900].forEach((ms) => setTimeout(heal, ms))
+  window.addEventListener('resize', () => { maxH = Math.max(maxH, window.innerHeight); healSoon() })
+  window.visualViewport?.addEventListener('resize', healSoon)
+  document.addEventListener('focusout', healSoon)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) healSoon() })
+  window.addEventListener('pageshow', healSoon)
 }
 
 // App 을 정적으로 import 하지 않고 잠금 해제 뒤에 동적으로 불러온다.

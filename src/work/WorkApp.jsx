@@ -319,6 +319,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
   const [adding, setAdding] = useState(null) // 새 카드를 넣을 펀드 열 id
   const [picking, setPicking] = useState(false) // 오른쪽 아래 + 를 눌러 펀드를 고르는 중
   const [filter, setFilter] = useState('all')
+  const mobile = useIsMobile()
   const [open, setOpen] = useState(null)
   const live = cards.filter((c) => c.status !== 'done')
   // 급한 카드 = 급함 표시(그룹장 지시 등) · 제목에 중요/긴급 · 기한이 내일까지(지난 것 포함) → 빨간 굵은 테두리·글씨, 열 맨 위
@@ -363,9 +364,9 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
 .hy-dot:hover span{transform:scale(1.15)}
 .hy-card .hy-act{opacity:0;transition:opacity .15s}
 .hy-card:hover .hy-act{opacity:1}
-@media (hover:none){.hy-card .hy-act{opacity:1}}`}</style>
+@media (hover:none){.hy-card .hy-act{opacity:1;position:static!important;justify-content:flex-end;margin-top:4px;background:transparent!important}.hy-card:hover{transform:none;box-shadow:none;border-radius:0}}`}</style>
       {/* 공지 + 펀드 필터는 스크롤해도 위에 붙어 있다 */}
-      <div style={{ position: 'sticky', top: -6, zIndex: 20, background: 'var(--bg)', margin: '0 -6px', padding: '6px 6px 2px' }}>
+      <div style={{ position: mobile ? 'static' : 'sticky', top: -6, zIndex: 20, background: 'var(--bg)', margin: '0 -6px', padding: '6px 6px 2px' }}>
       <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: notice.length ? 8 : 0 }}>
           <span style={{ alignSelf: 'center', display: 'flex' }}><Hiro size={58} /></span>
@@ -376,7 +377,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
         {notice.map((n) => (
           <div key={n.k} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '4px 0', fontSize: 13.5, lineHeight: 1.45 }}>
             <span style={{ ...chip(n.red ? RED : 'var(--text-2)', n.red ? 'var(--urgent-bg)' : 'var(--surface2)'), flex: 'none' }}>{n.tag}</span>
-            <span style={{ fontWeight: n.red ? 700 : 500, color: n.red ? RED : 'var(--text)' }}>{n.text}</span>
+            <span style={{ fontWeight: n.red ? 700 : 500, color: 'var(--text)' }}>{n.text}</span>
           </div>
         ))}
       </div>
@@ -527,7 +528,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         >
                           <span style={{ width: 16, height: 16, borderRadius: 999, boxSizing: 'border-box', border: `1.8px solid ${isUrgent(c) ? RED : isWait(c) ? 'var(--text-3)' : 'var(--accent)'}`, background: isWait(c) ? 'var(--text-3)' : 'transparent', transition: 'transform .12s' }} />
                         </button>
-                        <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 800 : 600, color: isUrgent(c) ? RED : 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
+                        <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 750 : 600, color: 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
                         {c.due && (
                           <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: BLUE }}>
                             {c.due < ymd(today) && <span style={{ color: isWait(c) ? 'var(--text-3)' : RED }}>지남 </span>}
@@ -1347,7 +1348,7 @@ export default function WorkApp() {
             {nav('funds', '자산개요')}
           </nav>
         )}
-        <div key={tab} className="hy-in" style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(32px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
+        <div key={tab} className="hy-in" style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(110px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
           {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} onMove={(laneId, ids) => change((s) => ({ ...s, edits: { ...s.edits, ...Object.fromEntries(ids.map((id, i) => [id, { ...s.edits?.[id], fund: laneId, rank: i }])) } }))} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: { ...s.edits?.[id], ...patch } } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
           {tab === 'funds' && <Funds mobile={mobile} />}
         </div>
