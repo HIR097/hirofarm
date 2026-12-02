@@ -1301,7 +1301,6 @@ export default function WorkApp() {
   // 자료 요청 목록 — 메일 루틴(work.js needs)과 히로(대화 중 요청)가 채운다. 받았다고 체크하면 줄이 지워진다
   const [needsOpen, setNeedsOpen] = useState(false)
   const needs = [...(DATA.needs || []), ...(st.needs || [])]
-  const needsLeft = needs.filter((n) => !st.needDone?.[n.id]).length
   const [confirms, setConfirms] = useState([])
   const askConfirm = (text, yes, run) => setConfirms((q) => [...q, { text, yes, run }])
 
@@ -1590,20 +1589,6 @@ export default function WorkApp() {
           >
             {theme === 'dark' ? <IconSun /> : <IconMoon />}
           </button>
-          <button
-            aria-label="자료 요청 목록"
-            title="히로가 요청한 자료"
-            onClick={() => setNeedsOpen(true)}
-            style={{ position: 'relative', width: mobile ? 36 : 42, height: mobile ? 36 : 42, flex: 'none', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', boxShadow: 'var(--shadow)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="5" y="4" width="14" height="17" rx="2.5" />
-              <path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" />
-            </svg>
-            {needsLeft > 0 && (
-              <span style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999, background: RED, color: '#fff', font: `700 11px ${MONO}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{needsLeft}</span>
-            )}
-          </button>
           {round(
             '히로와 대화',
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1612,16 +1597,6 @@ export default function WorkApp() {
             todo - pendingMail,
             'chat',
             nudge,
-          )}
-          {round(
-            '알림',
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-            </svg>,
-            pendingMail,
-            'notice',
-            unseen.length > 0,
           )}
         </header>
         {mobile && (
