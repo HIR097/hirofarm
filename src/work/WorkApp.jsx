@@ -9,8 +9,8 @@ import { downloadDocx } from './docx.js'
 import { getApiKey } from '../lib/foodAI.js'
 import * as sync from '../lib/sync.js'
 
-// 기업 페이지 — 왼쪽 업무현황 · 자산개요, 오른쪽 패널에 대화창 · 알림 센터.
-// 데이터는 secure/work.js (암호화), 내가 누른 판단·답변은 이 브라우저 localStorage 에 둔다.
+// 기업 페이지 — 왼쪽 업무현황 · 자산개요, 오른쪽 패널에 대화창.
+// 데이터는 secure/work.js (암호화), 내가 누른 답변은 이 브라우저 localStorage 에 둔다.
 
 const DATA = (typeof window !== 'undefined' && window.__HY_DATA__?.work) || {
   lanes: [], funds: [], board: [], schedule: [], inbox: [], protocol: { fund: [], add: [], skip: [], next: [] },
@@ -622,186 +622,9 @@ function Funds({ mobile }) {
   )
 }
 
-// ── 알림 센터 ────────────────────────────────────────────────
-// macOS 알림 센터처럼 오른쪽에 쌓이는 유리 카드. 누르면 펼쳐져 판단·회신 초안이 나온다.
-const SKIP_REASONS = ['단순 참조(CC)', '이미 처리한 건', '내 업무 아님', '광고·알림']
-const LANE_ICON = {
-  common: ['공용', '#71717a'], busan: ['부산', '#0ea5e9'], gasan: ['가산', '#7c5cff'], igis372: ['372', '#f59e0b'],
-  igis149: ['149', '#ec4899'], igis416: ['416', '#22c55e'], igis125: ['125', '#ef4444'], igis30: ['30', '#14b8a6'],
-  iig24tf: ['석남', '#a16207'],
-}
-const VERDICT = { add: '올리려고 해', skip: '안 올려도 될 것 같아', ask: '너한테 시킨 일인지 확인해 줘' }
-const glass = {
-  background: 'color-mix(in srgb, var(--surface) 74%, transparent)',
-  backdropFilter: 'blur(22px)',
-  WebkitBackdropFilter: 'blur(22px)',
-  border: '1px solid color-mix(in srgb, var(--text) 9%, transparent)',
-  borderRadius: 22,
-  boxShadow: '0 6px 22px rgba(0,0,0,.10)',
-}
-const clamp = (n) => ({ display: '-webkit-box', WebkitLineClamp: n, WebkitBoxOrient: 'vertical', overflow: 'hidden' })
-
-function noticeTime(date, today) {
-  const [d, t] = date.split(' ')
-  if (d === ymd(today) && t) {
-    const [h, m] = t.split(':').map(Number)
-    return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(m)}`
-  }
-  const p = d.split('-')
-  return p.length === 3 ? `${+p[1]}/${+p[2]}` : d
-}
-
-function Notices({ today, inbox, decisions, onAdd, onSkip, onUndo }) {
-  const [open, setOpen] = useState(null)
-  const [fundPick, setFundPick] = useState({})
-  const [copied, setCopied] = useState(false)
-  const pending = inbox.filter((m) => !decisions[m.id])
-  const decided = inbox.filter((m) => decisions[m.id])
-
-  const exportLog = () => {
-    const lines = decided.map((m) => {
-      const d = decisions[m.id]
-      return `${m.subject} | 제안 ${VERDICT[m.verdict]}·${LANE[m.fund]} → 내 판단 ${d.d === 'add' ? '올림·' + LANE[d.fund] : '안 올림·' + d.reason}`
-    })
-    navigator.clipboard?.writeText(lines.join('\n')).then(() => setCopied(true))
-  }
-  const small = { ...btn(), padding: '5px 11px', fontSize: 12.5, borderRadius: 999 }
-
-  return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '4px 14px 20px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', padding: '6px 6px 12px' }}>
-        <span style={{ fontSize: 21, fontWeight: 700, flex: 1 }}>알림 센터</span>
-        <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>{pending.length ? `판단 기다리는 메일 ${pending.length}건` : '새 알림 없음'}</span>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {pending.map((m) => {
-          const fund = fundPick[m.id] || m.fund
-          const [icon, color] = LANE_ICON[fund] || LANE_ICON.common
-          const isOpen = open === m.id
-          return (
-            <div key={m.id} style={{ ...glass, padding: '13px 15px' }}>
-              <div onClick={() => setOpen(isOpen ? null : m.id)} style={{ display: 'flex', gap: 12, cursor: 'pointer', alignItems: 'flex-start' }}>
-                <div style={{ width: 40, height: 40, flex: 'none', borderRadius: 11, background: color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>
-                  {icon}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                    <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, lineHeight: 1.4, ...(isOpen ? null : clamp(2)) }}>{m.subject}</div>
-                    <span style={{ fontSize: 12, color: 'var(--text-3)', whiteSpace: 'nowrap', marginTop: 2 }}>{noticeTime(m.date, today)}</span>
-                  </div>
-                  <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 2, color: 'var(--text-2)', ...(isOpen ? null : clamp(3)) }}>
-                    {m.gist}
-                    {!isOpen && (
-                      <>
-                        <br />
-                        {m.vip ? <b style={{ color: RED }}>{m.vip} 발신 · </b> : null}
-                        {LANE[fund]} · {VERDICT[m.verdict]}
-                        {!m.real && ' · 예시'}
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {isOpen && (
-                <div style={{ marginTop: 12 }}>
-                  {m.vip && (
-                    <div style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 12, background: 'var(--urgent-bg)', color: RED, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
-                      {m.vip}님이 너를 수신으로 보낸 메일이야. 중요한 업무 맞는지만 확인해 줘.
-                    </div>
-                  )}
-                  <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                    {m.from} · {m.kind} · 펀드 근거: {m.fundWhy}
-                    {!m.real && ' · 예시'}
-                  </div>
-                  <div style={{ marginTop: 10, padding: 12, borderRadius: 14, background: 'var(--surface2)' }}>
-                    <div style={label}>{m.cardId ? '회신이 왔어 — 기존 카드를 이렇게 갱신할까?' : m.verdict === 'add' ? '이렇게 업무현황에 올리려고 해' : m.verdict === 'ask' ? '너한테 시킨 일이면 이렇게 올릴게' : '안 올려도 될 것 같아 — 올린다면 이렇게'}</div>
-                    <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 6, lineHeight: 1.45 }}>{m.card.title}</div>
-                    {m.card.notes.map((n, i) => (
-                      <div key={i} style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 3, lineHeight: 1.5 }}>
-                        → {n}
-                      </div>
-                    ))}
-                    {m.card.due && (
-                      <div style={{ marginTop: 8 }}>
-                        <span style={chip(BLUE, 'rgba(59,158,255,.14)')}>~{md(fromYmd(m.card.due))}</span>
-                      </div>
-                    )}
-                  </div>
-                  <NextAction item={m} compact />
-                  <div style={{ display: 'flex', gap: 7, marginTop: 14, flexWrap: 'wrap' }}>
-                    {m.vip ? (
-                      <>
-                        <button style={{ ...small, background: RED, color: '#fff', borderColor: RED }} onClick={() => onAdd(m, fund, true)}>
-                          중요 업무 맞아 — 급함으로 올리기
-                        </button>
-                        <button style={small} onClick={() => onAdd(m, fund, false)}>
-                          일반으로 올리기
-                        </button>
-                      </>
-                    ) : (
-                      <button style={{ ...small, ...(m.verdict !== 'skip' ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : null) }} onClick={() => onAdd(m, fund)}>
-                        {LANE[fund]}에 올리기
-                      </button>
-                    )}
-                    <select value={fund} onChange={(e) => setFundPick({ ...fundPick, [m.id]: e.target.value })} style={{ ...small, appearance: 'auto', fontWeight: 500, maxWidth: 150 }}>
-                      {DATA.lanes.filter((l) => l.id !== 'me').map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <span style={{ fontSize: 12.5, color: 'var(--text-2)', width: '100%' }}>안 올릴 거면 이유가 뭐야? 다음부터 걸러낼게</span>
-                    {SKIP_REASONS.map((r) => (
-                      <button key={r} style={small} onClick={() => onSkip(m, r)}>
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      {decided.length > 0 && (
-        <div style={{ ...glass, padding: '12px 15px', marginTop: 16 }}>
-          <div style={{ ...label, marginBottom: 4 }}>판단한 메일</div>
-          {decided.map((m) => {
-            const d = decisions[m.id]
-            return (
-              <div key={m.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 0', fontSize: 12.5 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.subject}</div>
-                  <div style={{ color: 'var(--text-3)' }}>{d.d === 'add' ? `올림 · ${LANE[d.fund]}` : `안 올림 · ${d.reason}`}</div>
-                </div>
-                <button style={{ ...small, padding: '3px 9px', fontSize: 12 }} onClick={() => onUndo(m)}>
-                  되돌리기
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {decided.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
-          <button style={small} onClick={exportLog} title="내 판단 기록을 복사해 Claude 에 붙여 주면 필터를 고칩니다">
-            {copied ? '복사됨' : '판단 기록 복사'}
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ── 대화창 ───────────────────────────────────────────────────
 // 주기표·업무현황 기한을 보고 "했어?" 를 묻는다. 안 했다고 한 건은 7일 동안 계속 다시 묻는다.
-function buildChat(today, cards, answers, pendingMail, retired = {}, mails = [], mute = {}) {
+function buildChat(today, cards, answers, retired = {}, mute = {}) {
   const t = ymd(today)
   const out = [{ say: `하윤, 히로야. ${today.getMonth() + 1}월 ${today.getDate()}일 ${DOW[today.getDay()]}요일이야. 오늘 챙길 것부터 볼게.` }]
   const ask = (key, text, yes, no, extra) => out.push({ key, ask: text, yes, no, ...extra })
@@ -872,9 +695,6 @@ function buildChat(today, cards, answers, pendingMail, retired = {}, mails = [],
   // 사용자가 "이제 없는 업무" 라고 한 주기 항목 — 되살릴 수 있게 보여 준다
   const gone = DATA.schedule.filter((s) => retired[s.id])
   if (gone.length) out.push({ say: '이제 안 챙기기로 한 주기 업무야.', gone })
-  // 알림에서 아직 분류(올림/안 올림)하지 않은 메일 — 하나씩 짚어 준다
-  if (!mute.mail) for (const m of mails.slice(0, 8)) out.push({ say: `아직 판단 안 한 메일이야: [${LANE[m.fund] || '미분류'}] ${m.subject}`, go: 'notice' })
-  if (pendingMail > mails.slice(0, 8).length) out.push({ say: `알림 센터에 메일 ${pendingMail}건이 네 판단을 기다리고 있어.`, go: 'notice' })
   return out
 }
 
@@ -904,18 +724,13 @@ const AI_TOOLS = [
   },
   {
     name: 'mute_questions',
-    description: '하윤이 "이런 건 묻지 마" 라고 하면 그 종류의 질문을 끈다(다시 켤 때는 on=false). kind: sent = 회신 메일 보냈는지, prep = 내일 일정 준비됐는지, mail = 아직 판단 안 한 메일 안내.',
-    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sent', 'prep', 'mail'] }, on: { type: 'boolean', description: 'true 면 끄기(묻지 않음), false 면 다시 묻기' } }, required: ['kind', 'on'] },
+    description: '하윤이 "이런 건 묻지 마" 라고 하면 그 종류의 질문을 끈다(다시 켤 때는 on=false). kind: sent = 회신 메일 보냈는지, prep = 내일 일정 준비됐는지.',
+    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['sent', 'prep'] }, on: { type: 'boolean', description: 'true 면 끄기(묻지 않음), false 면 다시 묻기' } }, required: ['kind', 'on'] },
   },
   {
     name: 'remember_rule',
     description: '하윤이 앞으로의 일하는 방식·분류 기준·질문 방식을 바꿔 달라고 하면 그 규칙을 한 문장으로 기억한다. 도구로 바로 처리할 수 없는 요청도 여기에 남겨 둔다.',
     input_schema: { type: 'object', properties: { rule: { type: 'string' } }, required: ['rule'] },
-  },
-  {
-    name: 'request_material',
-    description: '판단하거나 일을 진행하는 데 필요한 자료(파일·메일·수치)가 없을 때 하윤에게 요청한다. 추측으로 답하지 말고 이 도구로 요청해. 요청하면 자료 요청 목록 창이 뜬다.',
-    input_schema: { type: 'object', properties: { name: { type: 'string', description: '필요한 자료 이름' }, why: { type: 'string', description: '왜 필요한지 한 줄' }, related: { type: 'string', description: '관련 업무·카드 제목' } }, required: ['name', 'why'] },
   },
   {
     name: 'retire_schedule',
@@ -969,9 +784,8 @@ async function askAI(talk, context) {
   return { text, calls }
 }
 
-function Chat({ today, setToday, cards, history, inbox, decided, mute = {}, rules = [], onDropRule, answers, onAnswer, pendingMail, onGo, talk, setTalk, retired, onRetire, onAct }) {
-  const waiting = useMemo(() => inbox.filter((m) => !decided[m.id]), [inbox, decided])
-  const msgs = useMemo(() => buildChat(today, cards, answers, pendingMail, retired, waiting, mute), [today, cards, answers, pendingMail, retired, waiting, mute])
+function Chat({ today, setToday, cards, history, mute = {}, rules = [], onDropRule, answers, onAnswer, talk, setTalk, retired, onRetire, onAct }) {
+  const msgs = useMemo(() => buildChat(today, cards, answers, retired, mute), [today, cards, answers, retired, mute])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [replyTo, setReplyTo] = useState(null) // 답장할 질문 (카톡 답장처럼 말풍선을 눌러 고른다)
@@ -1005,12 +819,10 @@ function Chat({ today, setToday, cards, history, inbox, decided, mute = {}, rule
       '오늘 물어본 것과 답:',
       ...msgs.filter((m) => m.key).map((m) => `- ${m.ask} → ${answers[m.key] === 'yes' ? m.yes : answers[m.key] === 'no' ? m.no : '답 안 함'}`),
       '하윤이 정한 규칙 (반드시 따른다):',
-      '- 회신 대기 카드에 "회신 왔어?" 를 묻지 않는다. 회신은 메일 루틴이 추적하고, 오면 알림 센터에서 카드를 갱신할지 묻는다.',
+      '- 회신 대기 카드에 "회신 왔어?" 를 묻지 않는다.',
       ...rules.map((r) => '- ' + r),
       '끝난 업무 기록 (화면에는 안 보임):',
       ...history,
-      '판단 기다리는 메일:',
-      ...inbox.slice(0, 30).map((m) => `- [${LANE[m.fund]}] ${m.subject} — ${m.gist}`),
     ].join('\n')
     try {
       const { text: reply, calls } = await askAI(next, context)
@@ -1063,13 +875,6 @@ function Chat({ today, setToday, cards, history, inbox, decided, mute = {}, rule
                     </button>
                   </div>
                 ))}
-                {m.go && (
-                  <div style={{ marginTop: 8 }}>
-                    <button style={{ ...btn(), padding: '5px 11px', fontSize: 12.5 }} onClick={() => onGo(m.go)}>
-                      보러 가기
-                    </button>
-                  </div>
-                )}
               </div>
             )
           const a = answers[m.key]
@@ -1188,7 +993,7 @@ export default function WorkApp() {
   const [tab, setTab] = useState('board')
   const [sideOpen, setSideOpen] = useLocalStorage('hy_work_side', 'open') // 왼쪽 메뉴 여닫이
   const [chatOpen, setChatOpen] = useState(false) // 오른쪽에서 밀려 나오는 패널 (화면을 밀지 않고 위에 덮는다)
-  const [panel, setPanel] = useState('chat') // 오른쪽 패널: chat 대화 · notice 알림 센터
+  const [panel, setPanel] = useState('chat') // 오른쪽 패널: chat 대화
   const [talk, setTalk] = useState([]) // AI 와 주고받은 말 (새로 고치면 비운다)
   const [today, setToday] = useState(() => new Date())
   // status: 카드 상태 덮어쓰기 · added: 알람함에서 올린 카드 · inbox: 메일별 판단 · answers: 대화창 답
@@ -1275,32 +1080,7 @@ export default function WorkApp() {
     return () => clearTimeout(t)
   }, [st, synced])
 
-  // 새 메일 — 배포된 암호문을 2분마다 다시 받아 알림 목록이 늘었는지 본다
-  const [inbox, setInbox] = useState(DATA.inbox)
-  useEffect(() => {
-    const t = setInterval(async () => {
-      try {
-        await window.HyCrypto.runScript('/enc/work.js.enc?t=' + Date.now())
-        const fresh = window.__HY_DATA__?.work?.inbox || []
-        setInbox((old) => {
-          const had = new Set(old.map((m) => m.id))
-          const added = fresh.filter((m) => !had.has(m.id))
-          if (!added.length && fresh.length === old.length) return old
-          if (added.length && typeof Notification !== 'undefined' && Notification.permission === 'granted')
-            added.forEach((m) => new Notification(`[${LANE[m.fund] || '메일'}] ${m.subject}`, { body: m.gist }))
-          return fresh
-        })
-      } catch {
-        /* 오프라인 등 — 다음 주기에 */
-      }
-    }, 120000)
-    return () => clearInterval(t)
-  }, [])
-
   // 삭제처럼 되돌리기 어려운 일은 확인 창을 한 번 거친다
-  // 자료 요청 목록 — 메일 루틴(work.js needs)과 히로(대화 중 요청)가 채운다. 받았다고 체크하면 줄이 지워진다
-  const [needsOpen, setNeedsOpen] = useState(false)
-  const needs = [...(DATA.needs || []), ...(st.needs || [])]
   const [confirms, setConfirms] = useState([])
   const askConfirm = (text, yes, run) => setConfirms((q) => [...q, { text, yes, run }])
 
@@ -1316,51 +1096,12 @@ export default function WorkApp() {
     .sort((a, b) => b[0].localeCompare(a[0]))
     .slice(0, 80)
     .map((x) => x[1])
-  const pendingMail = inbox.filter((m) => !st.inbox[m.id]).length
-  // 아직 알림 패널에서 못 본 새 메일 — 버튼이 깜빡이고 탭 제목이 바뀐다
-  const unseen = inbox.filter((m) => !st.inbox[m.id] && !st.seen?.[m.id])
-  useEffect(() => {
-    if (!unseen.length) return
-    if (chatOpen && panel === 'notice') {
-      change((s) => ({ ...s, seen: { ...s.seen, ...Object.fromEntries(unseen.map((m) => [m.id, true])) } }))
-      return
-    }
-    const base = document.title
-    let on = false
-    const t = setInterval(() => {
-      on = !on
-      document.title = on ? `● 새 메일 ${unseen.length}건` : base
-    }, 1000)
-    return () => {
-      clearInterval(t)
-      document.title = base
-    }
-  }, [unseen.length, chatOpen, panel])
-  // 버튼 배지 = 답 안 한 질문 + 판단 기다리는 메일
-  const todo = pendingMail + buildChat(today, cards, st.answers, 0, st.retired, [], st.mute).filter((m) => m.key && !st.answers[m.key]).length
+  // 버튼 배지 = 답 안 한 질문
+  const todo = buildChat(today, cards, st.answers, st.retired, st.mute).filter((m) => m.key && !st.answers[m.key]).length
   // 완료한 카드는 화면에서 사라지고, 언제 끝냈는지만 남긴다 (AI 가 나중에 물으면 답할 수 있게)
   const setStatus = (id, status) =>
     changeU(`「${cards.find((c) => c.id === id)?.title || ''}」 → ${STATUS[status].label}${status === 'done' ? ' (화면에서 사라짐)' : ''}`, (s) => ({ ...s, status: { ...s.status, [id]: status }, doneAt: status === 'done' ? { ...s.doneAt, [id]: ymd(new Date()) } : s.doneAt }))
 
-  const addFromMail = (m, fund, urgent) =>
-    changeU(`메일 「${m.subject}」 → ${LANE[fund]}에 올림`, (s) => ({
-      ...s,
-      inbox: { ...s.inbox, [m.id]: { d: 'add', fund } },
-      ...(m.cardId
-        ? {
-            // 회신 대기 카드에 답이 온 경우 등 — 새 카드를 만들지 않고 그 카드를 갱신하고 '할 일' 로 되돌린다
-            edits: { ...s.edits, [m.cardId]: { ...s.edits?.[m.cardId], ...m.card, fund, ...(urgent == null ? null : { urgent }), next: m.next, draft: m.draft, attach: m.attach } },
-            status: { ...s.status, [m.cardId]: 'todo' },
-          }
-        : { added: [...s.added, { id: 'a_' + m.id, fund, status: 'todo', fromMail: true, ...m.card, ...(urgent == null ? null : { urgent }), next: m.next, draft: m.draft, attach: m.attach }] }),
-    }))
-  const skipMail = (m, reason) => changeU(`메일 「${m.subject}」 안 올림`, (s) => ({ ...s, inbox: { ...s.inbox, [m.id]: { d: 'skip', reason } } }))
-  const undoMail = (m) =>
-    change((s) => {
-      const inbox = { ...s.inbox }
-      delete inbox[m.id]
-      return { ...s, inbox, added: s.added.filter((c) => c.id !== 'a_' + m.id) }
-    })
   // 삭제한 카드는 제목·펀드·날짜만 남긴다
   const removeCard = (id) => {
     const c = cards.find((x) => x.id === id)
@@ -1387,19 +1128,14 @@ export default function WorkApp() {
       answer({ key: a.key, card: !a.key.startsWith('prep:') && cards.some((c) => c.id === cid) ? cid : null }, a.answer)
       return a.answer === 'yes' ? '했다고 체크' : '아직으로 체크 — 내일 다시 물어볼게'
     }
-    if (name === 'mute_questions' && ['sent', 'prep', 'mail'].includes(a.kind)) {
+    if (name === 'mute_questions' && ['sent', 'prep'].includes(a.kind)) {
       change((s) => ({ ...s, mute: { ...s.mute, [a.kind]: !!a.on } }))
-      const what = { sent: '회신 보냈는지', prep: '내일 준비됐는지', mail: '미판단 메일 안내' }[a.kind]
+      const what = { sent: '회신 보냈는지', prep: '내일 준비됐는지' }[a.kind]
       return a.on ? `'${what}' 질문은 이제 안 물어볼게` : `'${what}' 질문 다시 물어볼게`
     }
     if (name === 'remember_rule' && a.rule) {
       change((s) => ({ ...s, rules: [...(s.rules || []), a.rule] }))
       return `규칙으로 기억: ${a.rule}`
-    }
-    if (name === 'request_material' && a.name) {
-      change((s) => ({ ...s, needs: [...(s.needs || []), { id: 'n_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: a.name, why: a.why || '', ref: a.related || '', date: ymd(new Date()), by: '히로' }] }))
-      setNeedsOpen(true)
-      return `자료 요청: ${a.name}`
     }
     const sch = DATA.schedule.find((x) => x.id === a.schedule_id)
     if (name === 'retire_schedule' && sch) {
@@ -1452,15 +1188,15 @@ export default function WorkApp() {
     </div>
   )
 
-  // 헤더 오른쪽 동그라미 버튼 (대화 · 알림) — 테마 버튼과 같은 모양, 오른쪽 위에 건수 배지
+  // 헤더 오른쪽 동그라미 버튼 (대화) — 테마 버튼과 같은 모양, 오른쪽 위에 건수 배지
   // 답 안 한 질문이 있으면 20분마다 히로가 먼저 말을 건다 — 대화 패널을 열고, 권한이 있으면 시스템 알림도 띄운다
-  const openQ = todo - pendingMail
+  const openQ = todo
   const [nudge, setNudge] = useState(false)
   useEffect(() => {
     if (!openQ) return setNudge(false)
     const t = setInterval(() => {
       setNudge(true)
-      if (!confirms.length && !needsOpen && !document.hidden) {
+      if (!confirms.length && !document.hidden) {
         setPanel('chat')
         setChatOpen(true)
       } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -1468,7 +1204,7 @@ export default function WorkApp() {
       }
     }, 20 * 60000)
     return () => clearInterval(t)
-  }, [openQ, confirms.length, needsOpen])
+  }, [openQ, confirms.length])
   const round = (name, icon, badge, key, blink) => (
     <button
       key={key}
@@ -1478,7 +1214,6 @@ export default function WorkApp() {
         setPanel(key)
         setChatOpen(true)
         if (key === 'chat') setNudge(false)
-        if (key === 'notice' && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission()
       }}
       style={{ position: 'relative', width: mobile ? 36 : 42, height: mobile ? 36 : 42, flex: 'none', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', boxShadow: 'var(--shadow)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)', animation: blink ? 'hyBlink 1s ease-in-out infinite' : 'none' }}
     >
@@ -1492,8 +1227,6 @@ export default function WorkApp() {
     <button
       onClick={() => {
         setPanel(key)
-        // 새 메일이 오면 시스템 알림도 띄울 수 있게 처음 한 번 권한을 묻는다
-        if (key === 'notice' && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission()
       }}
       style={{ ...btn(panel === key ? 'solid' : ''), flex: 1, borderRadius: 999, padding: '7px 10px', display: 'flex', gap: 7, justifyContent: 'center', alignItems: 'center' }}
     >
@@ -1505,16 +1238,11 @@ export default function WorkApp() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={{ display: 'flex', gap: 6, padding: '18px 14px 10px' }}>
         {seg('chat', '히로')}
-        {seg('notice', '알림', pendingMail)}
         <button style={{ ...btn(), borderRadius: 999 }} onClick={() => setChatOpen(false)} aria-label="패널 닫기">
           ✕
         </button>
       </div>
-      {panel === 'chat' ? (
-        <Chat today={today} setToday={setToday} cards={cards} history={history} inbox={inbox} decided={st.inbox} mute={st.mute} rules={st.rules} onDropRule={(i) => change((s) => ({ ...s, rules: (s.rules || []).filter((_, k) => k !== i) }))} onAct={act} answers={st.answers} onAnswer={answer} pendingMail={pendingMail} onGo={setPanel} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
-      ) : (
-        <Notices today={today} inbox={inbox} decisions={st.inbox} onAdd={addFromMail} onSkip={skipMail} onUndo={undoMail} />
-      )}
+      <Chat today={today} setToday={setToday} cards={cards} history={history} mute={st.mute} rules={st.rules} onDropRule={(i) => change((s) => ({ ...s, rules: (s.rules || []).filter((_, k) => k !== i) }))} onAct={act} answers={st.answers} onAnswer={answer} talk={talk} setTalk={setTalk} retired={st.retired} onRetire={retire} />
     </div>
   )
 
@@ -1594,7 +1322,7 @@ export default function WorkApp() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.9 8.9 0 0 1-3.6-.8L3 20.5l1.6-4.6A8 8 0 0 1 3.5 11.5 8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
             </svg>,
-            todo - pendingMail,
+            todo,
             'chat',
             nudge,
           )}
@@ -1618,61 +1346,6 @@ export default function WorkApp() {
 .hy-work button{transition:transform .12s cubic-bezier(.2,.8,.2,1),background .15s,color .15s}
 .hy-work button:active{transform:scale(.93)}`}</style>
       <style>{'@keyframes hyBlink{0%,100%{box-shadow:0 0 0 0 rgba(140,29,64,0)}50%{box-shadow:0 0 0 7px rgba(140,29,64,.5)}}'}</style>
-      {needsOpen && (
-        <div onClick={() => setNeedsOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div className="hy-pop" onClick={(e) => e.stopPropagation()} style={{ ...cardBox, width: 780, maxWidth: '100%', maxHeight: '86%', display: 'flex', flexDirection: 'column', padding: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12 }}>
-              <span style={{ alignSelf: 'center', display: 'flex' }}><Hiro size={28} /></span>
-              <span style={{ fontSize: 17, fontWeight: 700 }}>히로가 요청한 자료</span>
-              <span style={{ fontSize: 12.5, color: 'var(--text-2)', flex: 1 }}>판단에 필요한데 아직 없는 것들이야. 주면 체크해 줘.</span>
-              <button style={{ ...btn(), padding: '4px 10px' }} onClick={() => navigator.clipboard?.writeText(needs.filter((n) => !st.needDone?.[n.id]).map((n, i) => `${i + 1}\t${n.name}\t${n.why}\t${n.ref || ''}`).join('\n'))}>
-                표 복사
-              </button>
-              <button style={{ ...btn(), padding: '4px 10px' }} onClick={() => setNeedsOpen(false)}>
-                ✕
-              </button>
-            </div>
-            <div style={{ overflow: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, lineHeight: 1.45 }}>
-                <thead>
-                  <tr>
-                    {['No', '필요한 자료', '왜 필요한지', '관련 업무', '요청일', '받음'].map((h) => (
-                      <th key={h} style={{ textAlign: 'left', padding: '7px 9px', background: 'var(--surface2)', border: '1px solid var(--line)', font: `600 11px ${MONO}`, color: 'var(--text-2)', whiteSpace: 'nowrap' }}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {needs.length === 0 && (
-                    <tr>
-                      <td colSpan={6} style={{ padding: 16, border: '1px solid var(--line)', color: 'var(--text-2)' }}>
-                        지금 요청한 자료는 없어.
-                      </td>
-                    </tr>
-                  )}
-                  {needs.map((n, i) => {
-                    const done = !!st.needDone?.[n.id]
-                    const td = { padding: '7px 9px', border: '1px solid var(--line)', verticalAlign: 'top', opacity: done ? 0.45 : 1, textDecoration: done ? 'line-through' : 'none' }
-                    return (
-                      <tr key={n.id}>
-                        <td style={{ ...td, font: `500 11px ${MONO}`, width: 28 }}>{i + 1}</td>
-                        <td style={{ ...td, fontWeight: 600 }}>{n.name}</td>
-                        <td style={td}>{n.why}</td>
-                        <td style={{ ...td, color: 'var(--text-2)' }}>{n.ref}</td>
-                        <td style={{ ...td, font: `500 11px ${MONO}`, whiteSpace: 'nowrap' }}>{n.date?.slice(5)}</td>
-                        <td style={{ ...td, textAlign: 'center', opacity: 1, width: 40 }}>
-                          <input type="checkbox" checked={done} onChange={(e) => change((s) => ({ ...s, needDone: { ...s.needDone, [n.id]: e.target.checked } }))} />
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
       {undo && (
         <div className="hy-pop" style={{ position: 'fixed', left: '50%', bottom: 28, transform: 'translateX(-50%)', zIndex: 80, display: 'flex', gap: 14, alignItems: 'center', maxWidth: 'min(640px, 86%)', padding: '11px 12px 11px 18px', borderRadius: 14, background: 'var(--text)', color: 'var(--bg)', boxShadow: '0 12px 30px rgba(0,0,0,.3)', fontSize: 13.5 }}>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{undo.text}</span>
