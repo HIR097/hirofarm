@@ -635,7 +635,7 @@ function buildChat(today, cards, answers, retired = {}, mute = {}) {
     const d = addDays(today, -i)
     for (const s of scheduleOn(d, retired)) {
       const key = `${s.id}@${ymd(d)}`
-      if (answers[key] === 'yes') continue
+      if (answers[key] === 'yes' || cards.some((c) => c.from === key)) continue
       ask(key, `${md(d)} ${s.title} — ${s.direct ? '지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건인데, 지급했어?' : '이거 했어?'}`, ...verb(s), { late: true, sid: s.id })
     }
   }
@@ -646,6 +646,7 @@ function buildChat(today, cards, answers, retired = {}, mute = {}) {
   }
   // 오늘
   for (const s of scheduleOn(today, retired)) {
+    if (cards.some((c) => c.from === `${s.id}@${t}`)) continue
     ask(`${s.id}@${t}`, `오늘 ${s.title} ${s.direct ? '— 지엘가산메트로는 수탁이 없어서 네가 직접 지급하는 건이야. 지급했어?' : '하는 날이야. 했어?'}${s.note ? '\n· ' + s.note : ''}`, ...verb(s), { sid: s.id })
   }
   // 기한 전부터 챙기는 주기 업무 (예: 자산운용보고서 — 15일까지인데 10일부터 매일 묻는다). 보냈다고 하면 기한일 질문까지 같이 닫힌다
@@ -654,7 +655,7 @@ function buildChat(today, cards, answers, retired = {}, mute = {}) {
     const d = today.getDate()
     if (!s.from || retired[s.id] || (s.months.length && !s.months.includes(mo)) || d < s.from || d >= s.day) continue
     const dueKey = `${s.id}@${ymd(new Date(today.getFullYear(), mo - 1, s.day))}`
-    if (answers[dueKey] === 'yes') continue
+    if (answers[dueKey] === 'yes' || cards.some((c) => c.from === dueKey)) continue
     ask(`early:${s.id}@${t}`, `${s.title} — ${s.day}일까지야 (D-${s.day - d}). 보냈어?${s.note ? '\n· ' + s.note : ''}`, '보냈어', '아직', { sid: s.id, alias: dueKey })
   }
   for (const c of cards) {
@@ -1149,14 +1150,31 @@ export default function WorkApp() {
     change((s) => {
       const answers = { ...s.answers }
       if (v) answers[m.key] = v
+      else delete answers[m.key]
       // 기한 전에 미리 '보냈어' 라고 한 주기 업무는 기한일 질문도 같이 닫는다
       if (m.alias && v === 'yes') answers[m.alias] = 'yes'
-      else delete answers[m.key]
       // "끝냈어" 라고 답한 카드는 업무현황에서도 완료로 바꾼다
       // '보냈어' → 회신 대기, '왔어' → 다시 할 일 (m.set), '끝냈어' → 완료 (m.card)
-      const status = v !== 'yes' ? s.status : m.set ? { ...s.status, [m.set.id]: m.set.status } : m.card ? { ...s.status, [m.card]: 'done' } : s.status
-      const doneAt = m.card && v === 'yes' ? { ...s.doneAt, [m.card]: ymd(new Date()) } : s.doneAt
-      return { ...s, answers, status, doneAt }
+      let status = v !== 'yes' ? s.status : m.set ? { ...s.status, [m.set.id]: m.set.status } : m.card ? { ...s.status, [m.card]: 'done' } : s.status
+      let doneAt = m.card && v === 'yes' ? { ...s.doneAt, [m.card]: ymd(new Date()) } : s.doneAt
+      let added = s.added
+      // 주기 업무에 '아직' → 업무현황에 카드로 올린다, '했어' → 올려 둔 카드를 완료로 (화면에서 빠진다)
+      const sch = m.sid && !m.key.startsWith('prep:') && DATA.schedule.find((x) => x.id === m.sid)
+      if (sch) {
+        const base = m.alias || m.key.replace(/^early:/, '')
+        const cid = 'r_' + base
+        const has = s.added.some((c) => c.id === cid)
+        if (v === 'no' && !has) added = [...s.added, { id: cid, fund: sch.fund, title: sch.title, due: base.split('@')[1], notes: sch.note ? [sch.note] : [], status: 'todo', from: base }]
+        if (v === 'no' && has && status[cid] === 'done') status = { ...status, [cid]: 'todo' }
+        if (v === 'yes' && has) {
+          status = { ...status, [cid]: 'done' }
+          doneAt = { ...doneAt, [cid]: ymd(new Date()) }
+        }
+      }
+      // 주기 업무에서 올라온 카드를 '끝냈어' 하면 원래 주기 질문도 닫는다
+      const from = m.card && v === 'yes' && s.added.find((c) => c.id === m.card)?.from
+      if (from) answers[from] = 'yes'
+      return { ...s, answers, status, doneAt, added }
     })
 
   const [, title, sub] = TABS.find((x) => x[0] === tab)
