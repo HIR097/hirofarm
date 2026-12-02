@@ -305,7 +305,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
 @media (hover:none){.hy-card .hy-act{opacity:1}}`}</style>
       {/* 공지 + 펀드 필터는 스크롤해도 위에 붙어 있다 */}
       <div style={{ position: 'sticky', top: -6, zIndex: 20, background: 'var(--bg)', margin: '0 -6px', padding: '6px 6px 2px' }}>
-      <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14, maxHeight: 190, overflowY: 'auto' }}>
+      <div style={{ ...cardBox, padding: '14px 18px', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: notice.length ? 8 : 0 }}>
           <span style={{ alignSelf: 'center', display: 'flex' }}><Hiro size={58} /></span>
           <span style={{ fontSize: 18, fontWeight: 800 }}>히로의 오늘 할 일</span>
