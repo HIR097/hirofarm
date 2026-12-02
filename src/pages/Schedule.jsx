@@ -57,7 +57,7 @@ const PASS = 2 / 3 // 이만큼 체크하면 그날은 성공
 const MEALS = ['아침', '점심', '간식', '저녁', '야식']
 const defaultMeal = () => { const h = new Date().getHours(); return h < 11 ? '아침' : h < 14 ? '점심' : h < 17 ? '간식' : h < 21 ? '저녁' : '야식' }
 
-const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 16, padding: 18, marginBottom: 14, minWidth: 0 }
+const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: 18, marginBottom: 14, minWidth: 0 }
 const h2 = { fontSize: 15, fontWeight: 700, letterSpacing: '-.01em', marginBottom: 2 }
 const sub = { fontSize: 12, color: 'var(--text-3)', marginBottom: 12, lineHeight: 1.6 }
 const mono = { fontVariantNumeric: 'tabular-nums' }   // 숫자도 본문과 같은 Pretendard 로 (JetBrains Mono 안 씀)

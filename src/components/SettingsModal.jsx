@@ -61,7 +61,7 @@ export default function SettingsModal({ accent, onPickAccent, onToggleTheme, hid
           maxWidth: '92vw',
           background: 'var(--surface)',
           border: '1px solid var(--line)',
-          borderRadius: 24,
+          borderRadius: 14,
           boxShadow: '0 30px 80px rgba(0,0,0,.3)',
           padding: 26,
           maxHeight: '88vh',
@@ -91,7 +91,7 @@ export default function SettingsModal({ accent, onPickAccent, onToggleTheme, hid
           </button>
         </div>
 
-        <div style={{ font: "600 11px 'JetBrains Mono'", letterSpacing: '.08em', color: 'var(--text-3)', marginBottom: 11 }}>테마</div>
+        <div style={{ font: "600 11px 'Pretendard Variable'", letterSpacing: '.08em', color: 'var(--text-3)', marginBottom: 11 }}>테마</div>
         <div style={{ display: 'flex', gap: 10, marginBottom: 24 }}>
           <button
             onClick={onToggleTheme}
@@ -115,7 +115,7 @@ export default function SettingsModal({ accent, onPickAccent, onToggleTheme, hid
           </button>
         </div>
 
-        <div style={{ font: "600 11px 'JetBrains Mono'", letterSpacing: '.08em', color: 'var(--text-3)', marginBottom: 11 }}>
+        <div style={{ font: "600 11px 'Pretendard Variable'", letterSpacing: '.08em', color: 'var(--text-3)', marginBottom: 11 }}>
           메뉴 표시
         </div>
         <div
@@ -151,7 +151,7 @@ export default function SettingsModal({ accent, onPickAccent, onToggleTheme, hid
           })}
         </div>
 
-        <div style={{ font: "600 11px 'JetBrains Mono'", letterSpacing: '.08em', color: 'var(--text-3)', marginBottom: 11 }}>
+        <div style={{ font: "600 11px 'Pretendard Variable'", letterSpacing: '.08em', color: 'var(--text-3)', marginBottom: 11 }}>
           포인트 컬러
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: 8 }}>
@@ -193,7 +193,7 @@ export default function SettingsModal({ accent, onPickAccent, onToggleTheme, hid
 
         <div
           style={{
-            font: "600 11px 'JetBrains Mono'",
+            font: "600 11px 'Pretendard Variable'",
             letterSpacing: '.08em',
             color: 'var(--text-3)',
             margin: '24px 0 11px',

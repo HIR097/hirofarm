@@ -23,7 +23,7 @@ export default function Workout() {
         {/* today's log table */}
         <Card>
           <CardHead title="오늘 운동 기록" caption="하체 + 코어" />
-          <div style={{ display: 'flex', font: "600 10px 'JetBrains Mono'", letterSpacing: '.06em', color: 'var(--text-3)', padding: '0 6px 10px', borderBottom: '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', font: "600 10px 'Pretendard Variable'", letterSpacing: '.06em', color: 'var(--text-3)', padding: '0 6px 10px', borderBottom: '1px solid var(--line)' }}>
             <span style={{ flex: 1.6 }}>종목</span>
             <span style={{ flex: 1, textAlign: 'center' }}>세트</span>
             <span style={{ flex: 1, textAlign: 'center' }}>무게</span>
@@ -33,9 +33,9 @@ export default function Workout() {
             {WLOG.map((w, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '13px 6px', borderBottom: '1px solid var(--line)', fontSize: 14 }}>
                 <span style={{ flex: 1.6, fontWeight: 600 }}>{w.ex}</span>
-                <span style={{ flex: 1, textAlign: 'center', font: "500 13px 'JetBrains Mono'", color: 'var(--text-2)' }}>{w.sets}</span>
-                <span style={{ flex: 1, textAlign: 'center', font: "600 13px 'JetBrains Mono'" }}>{w.wt}</span>
-                <span style={{ flex: 1, textAlign: 'right', font: "500 13px 'JetBrains Mono'", color: 'var(--text-2)' }}>{w.vol}</span>
+                <span style={{ flex: 1, textAlign: 'center', font: "500 13px 'Pretendard Variable'", color: 'var(--text-2)' }}>{w.sets}</span>
+                <span style={{ flex: 1, textAlign: 'center', font: "600 13px 'Pretendard Variable'" }}>{w.wt}</span>
+                <span style={{ flex: 1, textAlign: 'right', font: "500 13px 'Pretendard Variable'", color: 'var(--text-2)' }}>{w.vol}</span>
               </div>
             ))}
           </div>
@@ -73,7 +73,7 @@ export default function Workout() {
                   <div style={{ width: '100%', flex: 1, display: 'flex', alignItems: 'flex-end' }}>
                     <div style={{ width: '100%', borderRadius: '7px 7px 4px 4px', background: 'var(--accent)', height: `${c.v}%` }} />
                   </div>
-                  <span style={{ font: "600 10px 'JetBrains Mono'", color: 'var(--text-3)' }}>{c.d}</span>
+                  <span style={{ font: "600 10px 'Pretendard Variable'", color: 'var(--text-3)' }}>{c.d}</span>
                 </div>
               ))}
             </div>
@@ -90,14 +90,14 @@ export default function Workout() {
               <div style={{ font: mono, color: 'var(--text-3)' }}>체중</div>
               <div style={{ fontSize: 22, fontWeight: 700 }}>
                 {S.weight.value}<span style={{ fontSize: 13, color: 'var(--text-3)' }}>kg</span>{' '}
-                <span style={{ font: "600 12px 'JetBrains Mono'", color: 'var(--text-2)' }}>{S.weight.delta}</span>
+                <span style={{ font: "600 12px 'Pretendard Variable'", color: 'var(--text-2)' }}>{S.weight.delta}</span>
               </div>
             </div>
             <div>
               <div style={{ font: mono, color: 'var(--text-3)' }}>체지방</div>
               <div style={{ fontSize: 22, fontWeight: 700 }}>
                 {S.bodyFat.value}<span style={{ fontSize: 13, color: 'var(--text-3)' }}>%</span>{' '}
-                <span style={{ font: "600 12px 'JetBrains Mono'", color: 'var(--text-2)' }}>{S.bodyFat.delta}</span>
+                <span style={{ font: "600 12px 'Pretendard Variable'", color: 'var(--text-2)' }}>{S.bodyFat.delta}</span>
               </div>
             </div>
           </div>
@@ -120,7 +120,7 @@ export default function Workout() {
                 <div key={i}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 7 }}>
                     <span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{r.name}</span>
-                    <span style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>{r.day} · {r.focus}</span>
+                    <span style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>{r.day} · {r.focus}</span>
                   </div>
                   <ProgressBar pct={r.prog} />
                 </div>
@@ -132,7 +132,7 @@ export default function Workout() {
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               {WO_WEEK.map((w) => (
                 <div key={w.d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9 }}>
-                  <span style={{ font: "600 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>{w.d}</span>
+                  <span style={{ font: "600 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>{w.d}</span>
                   <div
                     style={{
                       width: 40,

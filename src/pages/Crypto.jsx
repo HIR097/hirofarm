@@ -145,7 +145,7 @@ function CryptoQuiz({ date, text, mobile, onDone, onClose }) {
           <div style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr' : '1fr 1fr', gap: 8, marginBottom: 14 }}>
             {q.opts.map((o, i) => (
               <button key={o.key} onClick={() => answer(o)} style={optBtn(o)}>
-                <span style={{ position: 'absolute', top: 6, left: 10, font: "600 10px 'JetBrains Mono', monospace", color: 'var(--text-3)', opacity: .8 }}>{i + 1}</span>
+                <span style={{ position: 'absolute', top: 6, left: 10, font: "600 10px 'Pretendard Variable', monospace", color: 'var(--text-3)', opacity: .8 }}>{i + 1}</span>
                 {o.label}
               </button>
             ))}

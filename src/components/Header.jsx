@@ -79,7 +79,7 @@ export default function Header({ title, sub, isDark, onToggleTheme, mobile, onOp
         {/* 좁은 화면에서는 검색 알약을 숨긴다 */}
         {!mobile && (
           <>
-            <div style={{ ...pill, gap: 9, padding: '9px 14px' }}>
+            <div style={{ ...pill, borderRadius: 10, gap: 9, padding: '9px 14px' }}>
               <IconSearch />
               <span style={{ fontSize: 13, color: 'var(--text-3)' }}>검색…</span>
             </div>

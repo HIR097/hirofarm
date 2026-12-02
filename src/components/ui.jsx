@@ -5,19 +5,19 @@
 export const card = {
   background: 'var(--surface)',
   border: '1px solid var(--line)',
-  borderRadius: 22,
-  boxShadow: 'var(--shadow)',
-  padding: 22,
+  borderRadius: 14,
+  boxShadow: '0 1px 2px rgba(20,25,50,.05)',
+  padding: 20,
 }
 
 export const darkCard = {
   background: 'var(--ink)',
   color: 'var(--ink-text)',
-  borderRadius: 22,
+  borderRadius: 14,
   padding: 22,
 }
 
-export const mono = "600 11px 'JetBrains Mono'"
+export const mono = "600 11px 'Pretendard Variable'"
 
 // 날짜는 긴급/일반 구분 없이 항상 '밝은 파란색'으로 표시한다.
 export const BLUE = '#3b9eff'
@@ -29,11 +29,11 @@ export function DueChip({ value, size = 11, label = '기한' }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
       {label && (
-        <span style={{ font: "600 10px 'JetBrains Mono'", color: 'var(--text-3)', letterSpacing: '.04em' }}>{label}</span>
+        <span style={{ font: "600 10px 'Pretendard Variable'", color: 'var(--text-3)', letterSpacing: '.04em' }}>{label}</span>
       )}
       <span
         style={{
-          font: `700 ${size}px 'JetBrains Mono'`,
+          font: `700 ${size}px 'Pretendard Variable'`,
           padding: '2px 9px',
           borderRadius: 8,
           background: BLUE_BG,
@@ -67,7 +67,7 @@ export function CardHead({ title, caption, size = 16, mb = 14 }) {
 export function MiniMetric({ label, value, unit, sub }) {
   return (
     <div style={{ ...card, padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-      <div style={{ font: "600 11px 'JetBrains Mono'", letterSpacing: '.06em', color: 'var(--text-3)' }}>{label}</div>
+      <div style={{ font: "600 11px 'Pretendard Variable'", letterSpacing: '.06em', color: 'var(--text-3)' }}>{label}</div>
       <div>
         <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-.02em' }}>
           {value}
@@ -131,7 +131,7 @@ export function WeatherStrip({ weather, iconSize = 20, gap = 6 }) {
               : { color: 'var(--text-2)' }),
           }}
         >
-          <span style={{ font: "600 10px 'JetBrains Mono'" }}>{w.t}</span>
+          <span style={{ font: "600 10px 'Pretendard Variable'" }}>{w.t}</span>
           <WeatherIcon kind={w.icon} size={iconSize} />
           <span style={{ fontSize: 13, fontWeight: 600 }}>{w.temp}</span>
         </div>
@@ -148,7 +148,7 @@ export function ActivityTimeline({ activities, compact = false }) {
         <div key={i} style={{ display: 'flex', gap: compact ? 12 : 13, paddingBottom: compact ? 13 : 15 }}>
           <span
             style={{
-              font: `600 ${compact ? 10 : 11}px 'JetBrains Mono'`,
+              font: `600 ${compact ? 10 : 11}px 'Pretendard Variable'`,
               color: 'var(--text-3)',
               width: compact ? 38 : 42,
               textAlign: 'right',

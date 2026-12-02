@@ -38,7 +38,7 @@ function Stamp({ url, sec, label }) {
       target="_blank"
       rel="noopener"
       title="유튜브에서 이 지점부터 재생"
-      style={{ font: "700 11px 'JetBrains Mono'", padding: '2px 9px', borderRadius: 8, background: BLUE_BG, color: BLUE, textDecoration: 'none', whiteSpace: 'nowrap' }}
+      style={{ font: "700 11px 'Pretendard Variable'", padding: '2px 9px', borderRadius: 8, background: BLUE_BG, color: BLUE, textDecoration: 'none', whiteSpace: 'nowrap' }}
     >
       {label}
     </a>
@@ -191,7 +191,7 @@ function Report({ r, progress, setProgress, onBack, mobile }) {
           <Card key={c.expr} style={{ padding: '14px 16px' }} >
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontFamily: SERIF, fontSize: 18, fontWeight: 600, lineHeight: 1.3, wordBreak: 'break-word' }}>{c.expr}</span>
-              <span style={{ font: "700 10px 'JetBrains Mono'", padding: '2px 7px', borderRadius: 6, background: c.band === 'A' ? 'var(--accent)' : 'var(--surface2)', color: c.band === 'A' ? 'var(--accent-text)' : 'var(--text-2)' }}>{c.band}</span>
+              <span style={{ font: "700 10px 'Pretendard Variable'", padding: '2px 7px', borderRadius: 6, background: c.band === 'A' ? 'var(--accent)' : 'var(--surface2)', color: c.band === 'A' ? 'var(--accent-text)' : 'var(--text-2)' }}>{c.band}</span>
               <span style={{ marginLeft: 'auto' }}><Stamp url={r.url} sec={c.sec} label={c.t} /></span>
             </div>
             <div onClick={() => reveal(c.expr)} style={{ marginTop: 8, ...blur(c.expr) }}>
@@ -217,7 +217,7 @@ function Report({ r, progress, setProgress, onBack, mobile }) {
             <div style={{ fontSize: 13, color: 'var(--text-2)' }}>{g.ko}</div>
             <Quote>{g.quote}</Quote>
             <div style={{ marginTop: 10, padding: '9px 13px', borderRadius: 10, background: 'var(--surface2)', fontSize: 13, lineHeight: 1.6 }}>
-              <span style={{ font: "700 10px 'JetBrains Mono'", letterSpacing: '.06em', marginRight: 8 }}>TOEFL</span>{g.toefl}
+              <span style={{ font: "700 10px 'Pretendard Variable'", letterSpacing: '.06em', marginRight: 8 }}>TOEFL</span>{g.toefl}
             </div>
             <div style={{ fontSize: 14, marginTop: 8, lineHeight: 1.65 }}>{g.explain}</div>
           </Card>
@@ -250,7 +250,7 @@ function Report({ r, progress, setProgress, onBack, mobile }) {
         <ol style={{ margin: '12px 0 0', padding: 0, listStyle: 'none' }}>
           {r.retell.skeleton.map((s, i) => (
             <li key={i} style={{ display: 'grid', gridTemplateColumns: '26px 1fr', gap: 10, padding: '8px 0', borderTop: '1px solid var(--line)', fontSize: 14, lineHeight: 1.6 }}>
-              <span style={{ font: "700 15px 'JetBrains Mono'", color: 'var(--text-3)' }}>{i + 1}</span>
+              <span style={{ font: "700 15px 'Pretendard Variable'", color: 'var(--text-3)' }}>{i + 1}</span>
               <span>{s}</span>
             </li>
           ))}
@@ -456,7 +456,7 @@ function Quiz({ index, mobile }) {
           <div style={{ height: '100%', width: `${((i + (chosen ? 1 : 0)) / qs.length) * 100}%`, background: 'var(--accent)', borderRadius: 99, transition: 'width .2s' }} />
         </div>
         <span style={{ font: mono, color: 'var(--text-3)' }}>{score}점</span>
-        <span style={{ font: "700 10px 'JetBrains Mono'", padding: '2px 7px', borderRadius: 6, background: q.c.band === 'A' ? 'var(--accent)' : 'var(--surface2)', color: q.c.band === 'A' ? 'var(--accent-text)' : 'var(--text-2)' }}>{q.c.band}</span>
+        <span style={{ font: "700 10px 'Pretendard Variable'", padding: '2px 7px', borderRadius: 6, background: q.c.band === 'A' ? 'var(--accent)' : 'var(--surface2)', color: q.c.band === 'A' ? 'var(--accent-text)' : 'var(--text-2)' }}>{q.c.band}</span>
       </div>
       <Card>
         <div style={{ font: mono, color: 'var(--text-3)' }}>{prompt}</div>
@@ -534,11 +534,11 @@ export default function English() {
   return (
     <div style={fade}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, margin: '4px 0 16px' }}>
-        <div style={{ font: "600 11px 'JetBrains Mono'", letterSpacing: '.1em', color: 'var(--text-3)' }}>
+        <div style={{ font: "600 11px 'Pretendard Variable'", letterSpacing: '.1em', color: 'var(--text-3)' }}>
           영어 · 포커 브이로그로 스피킹 뼈대 만들기
         </div>
         {index && (
-          <span style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>
+          <span style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>
             보고서 {index.videos.length} · 누적 표현 {index.chunks.length}
           </span>
         )}

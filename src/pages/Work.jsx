@@ -10,7 +10,7 @@ function prioStyle(p) {
     낮음: { background: 'var(--surface2)', color: 'var(--text-2)', border: '1px solid var(--line)' },
   }
   return {
-    font: "600 10px 'JetBrains Mono'",
+    font: "600 10px 'Pretendard Variable'",
     letterSpacing: '.04em',
     padding: '3px 8px',
     borderRadius: 7,
@@ -47,11 +47,11 @@ export default function Work() {
                   <span style={prioStyle(t.prio)}>{t.prio}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 9 }}>
-                  <span style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>{t.proj}</span>
+                  <span style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>{t.proj}</span>
                   <div style={{ flex: 1, height: 5, background: 'var(--line)', borderRadius: 99, overflow: 'hidden' }}>
                     <div style={{ height: '100%', borderRadius: 99, background: 'var(--accent)', width: `${t.prog}%` }} />
                   </div>
-                  <span style={{ font: "600 11px 'JetBrains Mono'", color: 'var(--text-2)', minWidth: 58, textAlign: 'right' }}>{t.due}</span>
+                  <span style={{ font: "600 11px 'Pretendard Variable'", color: 'var(--text-2)', minWidth: 58, textAlign: 'right' }}>{t.due}</span>
                 </div>
               </div>
             ))}
@@ -67,11 +67,11 @@ export default function Work() {
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>{d.title}</div>
-                    <div style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)', marginTop: 2 }}>{d.when}</div>
+                    <div style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)', marginTop: 2 }}>{d.when}</div>
                   </div>
                   <span
                     style={{
-                      font: "600 11px 'JetBrains Mono'",
+                      font: "600 11px 'Pretendard Variable'",
                       padding: '3px 9px',
                       borderRadius: 8,
                       ...(d.urgent
@@ -90,7 +90,7 @@ export default function Work() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
               {MEETINGS.map((m, i) => (
                 <div key={i} style={{ display: 'flex', gap: 13, alignItems: 'flex-start' }}>
-                  <span style={{ font: "600 13px 'JetBrains Mono'", minWidth: 46 }}>{m.time}</span>
+                  <span style={{ font: "600 13px 'Pretendard Variable'", minWidth: 46 }}>{m.time}</span>
                   <div style={{ borderLeft: '2px solid var(--line)', paddingLeft: 13 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>{m.title}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>{m.who} · {m.room}</div>
@@ -107,7 +107,7 @@ export default function Work() {
         <CardHead title="주간 일정 · 타임라인" caption="6월 22 – 28" mb={18} />
         <div style={{ display: 'flex', marginBottom: 10, paddingLeft: 118 }}>
           {GANTT_DAYS.map((d) => (
-            <div key={d} style={{ flex: 1, textAlign: 'center', font: "600 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>{d}</div>
+            <div key={d} style={{ flex: 1, textAlign: 'center', font: "600 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>{d}</div>
           ))}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

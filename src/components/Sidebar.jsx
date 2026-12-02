@@ -160,7 +160,7 @@ function ProjectOverlay({ project, left, onClose }) {
         }}
       >
         <span style={{ fontSize: 13, fontWeight: 600 }}>{project.label}</span>
-        <span style={{ font: "500 10px 'JetBrains Mono'", color: 'var(--text-3)', letterSpacing: '.06em' }}>
+        <span style={{ font: "500 10px 'Pretendard Variable'", color: 'var(--text-3)', letterSpacing: '.06em' }}>
           {project.tag}
         </span>
         <div style={{ flex: 1 }} />
@@ -224,7 +224,7 @@ export default function Sidebar({ tab, onNavigate, onOpenSettings, mobile, drawe
     slim ? (
       <div style={{ height: 1, background: 'var(--line)', margin: '14px 6px 10px' }} />
     ) : (
-      <div style={{ font: "600 10px 'JetBrains Mono'", letterSpacing: '.1em', color: 'var(--text-3)', padding: '6px 10px 8px' }}>
+      <div style={{ font: "600 10px 'Pretendard Variable'", letterSpacing: '.1em', color: 'var(--text-3)', padding: '6px 10px 8px' }}>
         {text}
       </div>
     )
@@ -348,7 +348,7 @@ export default function Sidebar({ tab, onNavigate, onOpenSettings, mobile, drawe
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>Hiro</div>
-            <div style={{ font: "500 10px 'JetBrains Mono'", color: 'var(--text-3)' }}>온라인</div>
+            <div style={{ font: "500 10px 'Pretendard Variable'", color: 'var(--text-3)' }}>온라인</div>
           </div>
         </div>
       )}

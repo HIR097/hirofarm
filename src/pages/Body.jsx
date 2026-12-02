@@ -160,7 +160,7 @@ function PlanChart({ label, unit, color, field, plan, phases, actual, target, di
             <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{unit}</span>
           </span>
         )}
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12, font: "500 10px 'JetBrains Mono'", color: 'var(--text-3)' }}>
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12, font: "500 10px 'Pretendard Variable'", color: 'var(--text-3)' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <svg width="16" height="6"><line x1="0" y1="3" x2="16" y2="3" stroke="var(--text-3)" strokeWidth="1.5" strokeDasharray="3 3" /></svg>
             계획
@@ -178,7 +178,7 @@ function PlanChart({ label, unit, color, field, plan, phases, actual, target, di
           {phases.map((ph) => (
             <g key={ph.name}>
               <rect x={x(ph.from)} y={PAD.t} width={Math.max(0, x(ph.to) - x(ph.from))} height={H - PAD.t - PAD.b} fill={ph.t === 'bulk' ? BULK_BG : CUT_BG} />
-              <text x={(x(ph.from) + x(ph.to)) / 2} y={PAD.t - 4} textAnchor="middle" style={{ font: "600 9px 'JetBrains Mono'", fill: 'var(--text-3)' }}>
+              <text x={(x(ph.from) + x(ph.to)) / 2} y={PAD.t - 4} textAnchor="middle" style={{ font: "600 9px 'Pretendard Variable'", fill: 'var(--text-3)' }}>
                 {ph.name}
               </text>
             </g>
@@ -187,7 +187,7 @@ function PlanChart({ label, unit, color, field, plan, phases, actual, target, di
           {[lo, lo + span / 2, hi].map((v, i) => (
             <g key={i}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth="1" opacity=".5" />
-              <text x={PAD.l - 6} y={y(v) + 3} textAnchor="end" style={{ font: "500 9px 'JetBrains Mono'", fill: 'var(--text-3)' }}>
+              <text x={PAD.l - 6} y={y(v) + 3} textAnchor="end" style={{ font: "500 9px 'Pretendard Variable'", fill: 'var(--text-3)' }}>
                 {fmt(v)}
               </text>
             </g>
@@ -219,7 +219,7 @@ function PlanChart({ label, unit, color, field, plan, phases, actual, target, di
           {Array.from({ length: Math.floor((a1 - a0) / 6) + 1 }, (_, i) => a0 + i * 6).map((m) => {
             const d = `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}`
             return (
-              <text key={d} x={x(d)} y={H - 6} textAnchor="middle" style={{ font: "500 9px 'JetBrains Mono'", fill: 'var(--text-3)' }}>
+              <text key={d} x={x(d)} y={H - 6} textAnchor="middle" style={{ font: "500 9px 'Pretendard Variable'", fill: 'var(--text-3)' }}>
                 {`'${d.slice(2, 4)}.${d.slice(5)}`}
               </text>
             )
@@ -239,7 +239,7 @@ function PlanChart({ label, unit, color, field, plan, phases, actual, target, di
             border: '1px solid var(--line)',
             borderRadius: 9,
             padding: '7px 9px',
-            font: "500 10.5px 'JetBrains Mono'",
+            font: "500 10.5px 'Pretendard Variable'",
             boxShadow: '0 4px 14px rgba(0,0,0,.28)',
           }}
         >
@@ -290,7 +290,7 @@ const gapLeft = (now, goal) => {
 const HorizonTag = ({ h }) => (
   <span
     style={{
-      font: "600 10px 'JetBrains Mono'",
+      font: "600 10px 'Pretendard Variable'",
       padding: '2px 7px',
       borderRadius: 7,
       whiteSpace: 'nowrap',
@@ -302,7 +302,7 @@ const HorizonTag = ({ h }) => (
   </span>
 )
 const GapArrow = () => (
-  <span style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>→</span>
+  <span style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>→</span>
 )
 
 // ── 시간 입력 (HH:MM 24시간) ──
@@ -435,11 +435,11 @@ function Routines({ data, isMobile }) {
       {cur.exercises.map((e, i) => (
         <Card key={e.n}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-            <span style={{ font: "700 12px 'JetBrains Mono'", color: 'var(--text-3)' }}>{pad(i + 1)}</span>
+            <span style={{ font: "700 12px 'Pretendard Variable'", color: 'var(--text-3)' }}>{pad(i + 1)}</span>
             <span style={{ fontSize: 16, fontWeight: 700 }}>{e.n}</span>
-            <span style={{ font: "600 11px 'JetBrains Mono'", padding: '2px 8px', borderRadius: 7, background: 'var(--bg2)', color: 'var(--text-2)' }}>{e.sets}</span>
+            <span style={{ font: "600 11px 'Pretendard Variable'", padding: '2px 8px', borderRadius: 7, background: 'var(--bg2)', color: 'var(--text-2)' }}>{e.sets}</span>
             {typeof e.t === 'number' && (
-              <a href={`${cur.url}&t=${e.t}s`} target="_blank" rel="noreferrer" style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)', marginLeft: 'auto' }}>
+              <a href={`${cur.url}&t=${e.t}s`} target="_blank" rel="noreferrer" style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)', marginLeft: 'auto' }}>
                 ▶ {mmss(e.t)}
               </a>
             )}
@@ -485,19 +485,19 @@ function Supplements({ data, isMobile }) {
         const [label, color, bg] = SUPP_TAG[it.s] || SUPP_TAG.cand
         return (
           <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 2px', borderTop: '1px solid var(--line)', flexWrap: 'wrap', opacity: it.s === 'off' ? 0.75 : 1 }}>
-            <span style={{ font: "600 11px 'JetBrains Mono'", color: 'var(--text-3)', width: isMobile ? 82 : 104, flex: 'none' }}>{it.t}</span>
+            <span style={{ font: "600 11px 'Pretendard Variable'", color: 'var(--text-3)', width: isMobile ? 82 : 104, flex: 'none' }}>{it.t}</span>
             <span style={{ fontSize: 13.5, fontWeight: 600, textDecoration: it.s === 'off' ? 'line-through' : 'none' }}>{it.n}</span>
-            <span style={{ font: "600 10px 'JetBrains Mono'", padding: '2px 7px', borderRadius: 7, background: bg, color, flex: 'none' }}>{label}</span>
+            <span style={{ font: "600 10px 'Pretendard Variable'", padding: '2px 7px', borderRadius: 7, background: bg, color, flex: 'none' }}>{label}</span>
             <span style={{ fontSize: 12, color: 'var(--text-2)', flex: 1, minWidth: isMobile ? '100%' : 200, lineHeight: 1.5 }}>{it.note}</span>
           </div>
         )
       })}
       {data.rules?.length > 0 && (
         <div style={{ marginTop: 10, background: RED_BG, borderRadius: 12, padding: '11px 14px' }}>
-          <div style={{ font: "600 11px 'JetBrains Mono'", color: RED, marginBottom: 5 }}>취침 약 규칙</div>
+          <div style={{ font: "600 11px 'Pretendard Variable'", color: RED, marginBottom: 5 }}>취침 약 규칙</div>
           {data.rules.map((r, i) => (
             <div key={i} style={{ display: 'flex', gap: 8, fontSize: 12.5, color: 'var(--text-2)', padding: '3px 0', lineHeight: 1.55 }}>
-              <span style={{ font: "700 11px 'JetBrains Mono'", color: RED, flex: 'none' }}>{i + 1}</span>
+              <span style={{ font: "700 11px 'Pretendard Variable'", color: RED, flex: 'none' }}>{i + 1}</span>
               <span>{r}</span>
             </div>
           ))}
@@ -668,7 +668,7 @@ export default function Body() {
           <div key={s.k} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '10px 2px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
             <span style={{ fontSize: 14, fontWeight: 700, width: 44 }}>{s.name}</span>
             {s.tag && (
-              <span style={{ font: "600 10px 'JetBrains Mono'", padding: '2px 7px', borderRadius: 7, background: RED_BG, color: RED }}>{s.tag}</span>
+              <span style={{ font: "600 10px 'Pretendard Variable'", padding: '2px 7px', borderRadius: 7, background: RED_BG, color: RED }}>{s.tag}</span>
             )}
             <span style={{ fontSize: 12.5, color: 'var(--text-2)', flex: 1, minWidth: 200 }}>
               {s.focus}
@@ -686,10 +686,10 @@ export default function Body() {
         {/* 벤치프레스 세팅 — 전방활주 */}
         {data.program.bench && (
           <div style={{ marginTop: 12, background: 'var(--surface2)', borderRadius: 12, padding: '11px 14px' }}>
-            <div style={{ font: "600 11px 'JetBrains Mono'", color: 'var(--text-3)', marginBottom: 6 }}>{data.program.bench.title}</div>
+            <div style={{ font: "600 11px 'Pretendard Variable'", color: 'var(--text-3)', marginBottom: 6 }}>{data.program.bench.title}</div>
             {data.program.bench.items.map((b, i) => (
               <div key={i} style={{ display: 'flex', gap: 8, fontSize: 12.5, color: 'var(--text-2)', padding: '3px 0', lineHeight: 1.55 }}>
-                <span style={{ font: "700 11px 'JetBrains Mono'", color: 'var(--text-3)', flex: 'none' }}>{i + 1}</span>
+                <span style={{ font: "700 11px 'Pretendard Variable'", color: 'var(--text-3)', flex: 'none' }}>{i + 1}</span>
                 <span>{b}</span>
               </div>
             ))}
@@ -697,7 +697,7 @@ export default function Body() {
         )}
         {data.program.avoid && (
           <div style={{ marginTop: 10, background: RED_BG, borderRadius: 12, padding: '11px 14px' }}>
-            <div style={{ font: "600 11px 'JetBrains Mono'", color: RED, marginBottom: 5 }}>{data.program.avoid.title}</div>
+            <div style={{ font: "600 11px 'Pretendard Variable'", color: RED, marginBottom: 5 }}>{data.program.avoid.title}</div>
             <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>{data.program.avoid.items.join(' · ')}</div>
             <div style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.55 }}>{data.program.avoid.note}</div>
           </div>
@@ -720,11 +720,11 @@ export default function Body() {
                 <HorizonTag h={l.horizon} />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginTop: 5 }}>
-                <span style={{ font: "500 12px 'JetBrains Mono'", color: 'var(--text-3)' }}>{l.now}</span>
+                <span style={{ font: "500 12px 'Pretendard Variable'", color: 'var(--text-3)' }}>{l.now}</span>
                 <GapArrow />
-                <span style={{ font: "700 12px 'JetBrains Mono'", color: 'var(--text)' }}>{l.goal}</span>
+                <span style={{ font: "700 12px 'Pretendard Variable'", color: 'var(--text)' }}>{l.goal}</span>
                 {gapLeft(l.now, l.goal) && (
-                  <span style={{ font: "600 10px 'JetBrains Mono'", color: AMBER, background: AMBER_BG, padding: '2px 6px', borderRadius: 6 }}>
+                  <span style={{ font: "600 10px 'Pretendard Variable'", color: AMBER, background: AMBER_BG, padding: '2px 6px', borderRadius: 6 }}>
                     {gapLeft(l.now, l.goal)}
                   </span>
                 )}
@@ -735,7 +735,7 @@ export default function Body() {
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <div style={{ minWidth: 620 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: GAP_COLS, alignItems: 'center', columnGap: 12, font: "600 10px 'JetBrains Mono'", letterSpacing: '.06em', color: 'var(--text-3)', padding: '0 6px 8px', borderBottom: '1px solid var(--line)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: GAP_COLS, alignItems: 'center', columnGap: 12, font: "600 10px 'Pretendard Variable'", letterSpacing: '.06em', color: 'var(--text-3)', padding: '0 6px 8px', borderBottom: '1px solid var(--line)' }}>
                 <span>항목</span>
                 <span style={{ gridColumn: 'span 2' }}>현재</span>
                 <span>목표</span>
@@ -747,12 +747,12 @@ export default function Body() {
                 return (
                   <div key={i} style={{ display: 'grid', gridTemplateColumns: GAP_COLS, alignItems: 'center', columnGap: 12, padding: '10px 6px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
                     <span style={{ fontWeight: 600 }}>{l.k}</span>
-                    <span style={{ font: "500 12px 'JetBrains Mono'", color: 'var(--text-3)', whiteSpace: 'nowrap' }}>{l.now}</span>
+                    <span style={{ font: "500 12px 'Pretendard Variable'", color: 'var(--text-3)', whiteSpace: 'nowrap' }}>{l.now}</span>
                     <GapArrow />
                     <span style={{ display: 'flex', alignItems: 'baseline', gap: 7, whiteSpace: 'nowrap' }}>
-                      <span style={{ font: "700 12px 'JetBrains Mono'" }}>{l.goal}</span>
+                      <span style={{ font: "700 12px 'Pretendard Variable'" }}>{l.goal}</span>
                       {left && (
-                        <span style={{ font: "600 10px 'JetBrains Mono'", color: AMBER, background: AMBER_BG, padding: '2px 6px', borderRadius: 6 }}>{left}</span>
+                        <span style={{ font: "600 10px 'Pretendard Variable'", color: AMBER, background: AMBER_BG, padding: '2px 6px', borderRadius: 6 }}>{left}</span>
                       )}
                     </span>
                     <span style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.5 }}>{l.note}</span>

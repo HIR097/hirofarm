@@ -10,11 +10,11 @@ export default function Scratchpad() {
   return (
     <div style={{ ...fade }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, margin: '4px 0 16px' }}>
-        <div style={{ font: "600 11px 'JetBrains Mono'", letterSpacing: '.1em', color: 'var(--text-3)' }}>
+        <div style={{ font: "600 11px 'Pretendard Variable'", letterSpacing: '.1em', color: 'var(--text-3)' }}>
           낙서장 · 자유 메모 (자동 저장)
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>{text.length}자</span>
+          <span style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>{text.length}자</span>
           {text && (
             <button
               onClick={() => {

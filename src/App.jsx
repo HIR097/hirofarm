@@ -47,10 +47,14 @@ export default function App() {
 
   return (
     <div
+      className="hy-life"
       style={{
         ...buildCssVars(theme, accent),
-        // 글씨·간격을 한 단계 줄여 한 화면에 더 많이 보이게 한다 (모바일은 그대로)
-        zoom: isMobile ? 1 : 0.88,
+        // 기업(IGIS) 화면과 같은 바탕: 밝은 회색 위 흰 면, 옅은 선 (다크는 기존 그대로)
+        ...(isDark ? null : { '--bg': '#f2f4f6', '--bg2': '#f7f8fa', '--line': '#e5e8eb', '--text': '#191f28', '--text-2': '#6b7684', '--text-3': '#aeb5bc' }),
+        // 글씨·간격을 한 단계 줄여 한 화면에 더 많이 보이게 한다 (모바일은 그대로) — 기업 화면과 같은 비율
+        zoom: isMobile ? 1 : 0.84,
+        fontVariantNumeric: 'tabular-nums',
         display: 'flex',
         height: '100%',
         width: '100%',
@@ -92,6 +96,8 @@ export default function App() {
         />
 
         <div
+          key={tab}
+          className="hy-in"
           style={{
             flex: 1,
             overflowY: 'auto',
@@ -113,6 +119,12 @@ export default function App() {
           {tab === 'cook' && <Cook />}
         </div>
       </main>
+
+      {/* 기업 화면과 같은 움직임 — 탭 전환 시 아래에서 올라오고, 버튼은 누를 때 살짝 눌린다 */}
+      <style>{`@keyframes hyUp{from{opacity:0;transform:translateY(16px) scale(.97)}}
+.hy-in{animation:hyUp .42s cubic-bezier(.2,.8,.2,1) backwards}
+.hy-life button{transition:transform .12s cubic-bezier(.2,.8,.2,1),background .15s,color .15s}
+.hy-life button:active{transform:scale(.93)}`}</style>
 
       {settingsOpen && (
         <SettingsModal

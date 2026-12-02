@@ -190,7 +190,7 @@ function EdgeQuiz({ spots, mobile, chip }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         {q.choices.map((c, i) => (
           <button key={c} onClick={() => answer(c)} style={{ ...cellBtn(c), position: 'relative' }}>
-            <span style={{ position: 'absolute', top: 5, left: 8, font: "600 10px 'JetBrains Mono', monospace", color: 'var(--text-3)', opacity: .8 }}>{i + 1}</span>
+            <span style={{ position: 'absolute', top: 5, left: 8, font: "600 10px 'Pretendard Variable', monospace", color: 'var(--text-3)', opacity: .8 }}>{i + 1}</span>
             {c}
           </button>
         ))}

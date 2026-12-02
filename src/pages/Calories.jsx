@@ -157,14 +157,14 @@ export function MealGuide({ isMobile, bare = false, cols }) {
                 style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 2px', cursor: 'pointer' }}
               >
                 <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>{m.n}</span>
-                <span style={{ font: "500 11px 'JetBrains Mono'", color: 'var(--text-3)', flex: 'none' }}>
+                <span style={{ font: "500 11px 'Pretendard Variable'", color: 'var(--text-3)', flex: 'none' }}>
                   {m.k}kcal · P{m.p}
                 </span>
                 <span style={{ color: 'var(--text-3)', fontSize: 11, flex: 'none', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}>▼</span>
               </div>
               {open && (
                 <div style={{ padding: '0 2px 12px', fontSize: 12.5, lineHeight: 1.6, color: 'var(--text-2)' }}>
-                  <span style={{ font: "600 11px 'JetBrains Mono'", color: 'var(--text-3)' }}>{m.u}</span>
+                  <span style={{ font: "600 11px 'Pretendard Variable'", color: 'var(--text-3)' }}>{m.u}</span>
                   <div style={{ marginTop: 4 }}>{m.recipe}</div>
                 </div>
               )}
@@ -228,7 +228,7 @@ export function MealPlan({ isMobile, bare = false }) {
             title="누르면 다음 대안"
             style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '10px 2px', borderTop: '1px solid var(--line)', cursor: 'pointer' }}
           >
-            <span style={{ font: "600 12px 'JetBrains Mono'", width: isMobile ? 78 : 96, flex: 'none' }}>
+            <span style={{ font: "600 12px 'Pretendard Variable'", width: isMobile ? 78 : 96, flex: 'none' }}>
               {s.t}
               <br />
               <span style={{ fontWeight: 500, fontSize: 10, color: 'var(--text-3)' }}>{s.place}</span>
@@ -236,12 +236,12 @@ export function MealPlan({ isMobile, bare = false }) {
             <span style={{ flex: 1, fontSize: isMobile ? 13 : 13.5, fontWeight: 600, lineHeight: 1.45 }}>
               {o.n}
               {s.options.length > 1 && (
-                <span style={{ font: "500 10px 'JetBrains Mono'", color: 'var(--text-3)', marginLeft: 6 }}>
+                <span style={{ font: "500 10px 'Pretendard Variable'", color: 'var(--text-3)', marginLeft: 6 }}>
                   {(picks[i] % s.options.length) + 1}/{s.options.length}
                 </span>
               )}
             </span>
-            <span style={{ font: "500 12px 'JetBrains Mono'", color: 'var(--text-3)', flex: 'none' }}>
+            <span style={{ font: "500 12px 'Pretendard Variable'", color: 'var(--text-3)', flex: 'none' }}>
               {o.k} · P{o.p}
             </span>
           </div>
@@ -816,7 +816,7 @@ export default function Calories() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: isMobile ? 4 : 8, marginBottom: 8 }}>
           {WEEKDAYS.map((w, i) => (
-            <div key={w} style={{ textAlign: 'center', font: "600 11px 'JetBrains Mono'", color: i === 0 ? '#e5484d' : i === 6 ? 'var(--text-2)' : 'var(--text-3)' }}>
+            <div key={w} style={{ textAlign: 'center', font: "600 11px 'Pretendard Variable'", color: i === 0 ? '#e5484d' : i === 6 ? 'var(--text-2)' : 'var(--text-3)' }}>
               {w}
             </div>
           ))}
@@ -847,14 +847,14 @@ export default function Calories() {
                   ...(isToday ? { boxShadow: '0 0 0 1px var(--accent)', borderColor: 'var(--accent)' } : null),
                 }}
               >
-                <span style={{ font: `600 ${isMobile ? 10 : 12}px 'JetBrains Mono'`, color: isToday ? 'var(--accent)' : 'var(--text-2)', alignSelf: 'flex-start' }}>
+                <span style={{ font: `600 ${isMobile ? 10 : 12}px 'Pretendard Variable'`, color: isToday ? 'var(--accent)' : 'var(--text-2)', alignSelf: 'flex-start' }}>
                   {d}
                 </span>
                 {kcal > 0 && (
                   <>
                     <span style={{ fontSize: isMobile ? 10 : 13, fontWeight: 700, color: over ? OVER : 'var(--text)' }}>{num(kcal)}</span>
                     {!isMobile && (
-                      <span style={{ font: "500 9px 'JetBrains Mono'", color: 'var(--text-3)' }}>단백질 {Math.round(protein)}g</span>
+                      <span style={{ font: "500 9px 'Pretendard Variable'", color: 'var(--text-3)' }}>단백질 {Math.round(protein)}g</span>
                     )}
                   </>
                 )}
