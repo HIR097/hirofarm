@@ -9,12 +9,34 @@ if (window.matchMedia('(display-mode: standalone)').matches || navigator.standal
   let maxH = window.innerHeight
   const heal = () => {
     window.scrollTo(0, 0)
+    fit()
     if (maxH - window.innerHeight <= 4) return
     const el = document.getElementById('root')
     el.style.display = 'none'
     void el.offsetHeight
     el.style.display = ''
   }
+  // iOS 26 홈 화면 앱: 상태바를 투명(black-translucent)으로 두면 화면 기준 높이가 상태바 높이만큼
+  // 짧게 잡혀 아래에 그만큼 검은 띠가 남는다 → 기기 화면 높이보다 짧으면 #root 높이를 화면 높이로 직접 늘린다.
+  // (키보드가 떠 있는 동안은 건드리지 않는다)
+  const fit = () => {
+    const el = document.getElementById('root')
+    if (!el) return
+    const a = document.activeElement
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return
+    const portrait = window.matchMedia('(orientation: portrait)').matches
+    const H = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)
+    if (window.innerHeight < H - 4) {
+      el.style.bottom = 'auto'
+      el.style.height = H + 'px'
+    } else {
+      el.style.bottom = ''
+      el.style.height = ''
+    }
+  }
+  fit()
+  document.addEventListener('DOMContentLoaded', fit)
+  window.addEventListener('orientationchange', () => setTimeout(fit, 300))
   // 키보드가 내려가는 애니메이션이 150ms 보다 길 때가 있어 몇 번 나눠서 다시 잰다
   const healSoon = () => [150, 450, 900].forEach((ms) => setTimeout(heal, ms))
   window.addEventListener('resize', () => { maxH = Math.max(maxH, window.innerHeight); healSoon() })
