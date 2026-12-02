@@ -13,10 +13,18 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+/* 페이지 자체는 스크롤하지 않고, 스크롤은 App 안쪽 컨테이너에서만 한다 */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* 아이폰 홈 화면 앱(standalone)에서는 100vh/100dvh 가 실제 화면보다 짧게 잡혀
+   하단에 검은 띠가 생긴다 → vh 단위 대신 화면 네 변에 고정한다 */
 #root {
-  height: 100vh;
-  /* 모바일 브라우저 주소창 때문에 100vh가 잘려서 dvh 우선 */
-  height: 100dvh;
+  position: fixed;
+  inset: 0;
 }
 /* 모바일에서 입력창 포커스 시 iOS가 화면을 확대하는 것 방지 */
 @media (max-width: 760px) {

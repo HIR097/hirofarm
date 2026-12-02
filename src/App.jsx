@@ -58,9 +58,9 @@ export default function App() {
         fontFamily: "'Pretendard Variable', -apple-system, Helvetica, Arial, sans-serif",
         color: 'var(--text)',
         overflow: 'hidden',
-        // 홈 화면 앱(standalone)에서 상태바·홈 인디케이터 밑까지 배경을 깔고, 내용은 그 안쪽에서 시작
+        // 홈 화면 앱(standalone)에서 상태바 밑까지 배경을 깔고, 내용은 그 안쪽에서 시작.
+        // 하단 홈 인디케이터 여백은 스크롤 영역 안쪽 padding 으로 줘서 목록이 화면 끝까지 내려가게 한다
         paddingTop: 'env(safe-area-inset-top)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
       }}
     >
       <Sidebar
@@ -96,7 +96,9 @@ export default function App() {
             flex: 1,
             overflowY: 'auto',
             WebkitOverflowScrolling: 'touch',
-            padding: isMobile ? '4px 14px 32px' : '6px 28px 36px',
+            padding: isMobile
+              ? '4px 14px calc(32px + env(safe-area-inset-bottom))'
+              : '6px 28px calc(36px + env(safe-area-inset-bottom))',
           }}
         >
           {tab === 'calendar' && <Calendar />}
