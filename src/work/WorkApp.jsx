@@ -38,7 +38,8 @@ function scheduleOn(date, retired = {}) {
   const m = date.getMonth() + 1
   const last = new Date(date.getFullYear(), m, 0).getDate()
   return DATA.schedule.filter(
-    (s) => !retired[s.id] && (s.months.length === 0 || s.months.includes(m)) && Math.min(s.day, last) === date.getDate(),
+    // dow 가 있으면 매주 그 요일(0=일 … 3=수), 없으면 매월 day 일 (31 = 말일)
+    (s) => !retired[s.id] && (s.months.length === 0 || s.months.includes(m)) && (s.dow != null ? date.getDay() === s.dow : Math.min(s.day, last) === date.getDate()),
   )
 }
 
