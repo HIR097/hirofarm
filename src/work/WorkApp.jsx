@@ -489,7 +489,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         <button onClick={() => onCycle(c.id, 'done')} title="끝난 업무 — 화면에서 사라지고 기록만 남습니다" style={{ border: 0, background: 'transparent', color: 'var(--accent)', fontWeight: 800, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 5px' }}>
                           완료
                         </button>
-                        <button onClick={() => onDelete(c)} title="카드 삭제" style={{ border: 0, background: 'transparent', color: 'var(--text-3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 5px' }}>
+                        <button onClick={() => onDelete(c)} title="카드 삭제" style={{ border: 0, background: 'transparent', color: RED, fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '1px 5px' }}>
                           삭제
                         </button>
                       </div>
