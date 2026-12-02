@@ -275,18 +275,14 @@ function CardEditor({ card, onSave, onCancel }) {
   const field = { width: '100%', border: '1px solid var(--line)', background: 'var(--surface2)', color: 'var(--text)', borderRadius: 9, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit', lineHeight: 1.5, outline: 'none', resize: 'vertical' }
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const save = () => f.title.trim() && onSave({ title: f.title.trim(), notes: f.notes.split('\n').map((n) => n.trim()).filter(Boolean), due: f.due || null, fund: f.fund, urgent: f.urgent })
-  // Enter = 저장, Shift+Enter = 줄바꿈, Esc = 취소. 한글 조합 중의 Enter 는 글자 확정이라 넘긴다
+  // Enter = 줄바꿈, 저장은 '저장' 버튼으로만. Esc = 취소
   const onKey = (e) => {
-    if (e.nativeEvent.isComposing) return
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      save()
-    } else if (e.key === 'Escape') onCancel()
+    if (e.key === 'Escape') onCancel()
   }
   return (
     <div onKeyDown={onKey} style={{ ...cardBox, padding: 13, borderRadius: 13, boxShadow: 'none', borderColor: 'var(--text)', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <textarea rows={2} value={f.title} onChange={set('title')} style={{ ...field, fontWeight: 600 }} placeholder="제목" autoFocus />
-      <textarea rows={Math.max(3, f.notes.split('\n').length)} value={f.notes} onChange={set('notes')} style={field} placeholder="메모 — 한 줄에 하나씩 (줄바꿈은 Shift+Enter)" />
+      <textarea rows={Math.max(3, f.notes.split('\n').length)} value={f.notes} onChange={set('notes')} style={field} placeholder="메모 — 한 줄에 하나씩" />
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="date" value={f.due} onChange={set('due')} style={{ ...field, flex: 1 }} />
         <select value={f.fund} onChange={set('fund')} style={{ ...field, flex: 1, appearance: 'auto' }}>
