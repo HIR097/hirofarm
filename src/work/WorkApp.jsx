@@ -173,16 +173,12 @@ function Hiro({ size = 30 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" shapeRendering="crispEdges" style={{ flex: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.18))' }} aria-label="히로">
       <g fill="#d77757">
-        <rect x="5" y="5" width="14" height="10" />
-        <rect x="2" y="9" width="3" height="3" />
-        <rect x="19" y="9" width="3" height="3" />
-        <rect x="6" y="15" width="1.5" height="4" />
-        <rect x="8.5" y="15" width="1.5" height="4" />
-        <rect x="14" y="15" width="1.5" height="4" />
-        <rect x="16.5" y="15" width="1.5" height="4" />
+        <rect x="5" y="7" width="14" height="10" />
+        <rect x="2" y="11" width="3" height="3" />
+        <rect x="19" y="11" width="3" height="3" />
       </g>
-      <rect x="8" y="7.5" width="1.6" height="3" fill="#231a14" />
-      <rect x="14.4" y="7.5" width="1.6" height="3" fill="#231a14" />
+      <rect x="8" y="9.5" width="1.6" height="3" fill="#231a14" />
+      <rect x="14.4" y="9.5" width="1.6" height="3" fill="#231a14" />
     </svg>
   )
 }
