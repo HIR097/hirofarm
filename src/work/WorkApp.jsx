@@ -168,27 +168,21 @@ function DueChip({ due, today }) {
   )
 }
 
-// 히로 — 주황색 말랑이 캐릭터 (직접 그린 SVG). 대화창·공지·자료 요청 창의 프로필로 쓴다
+// 히로 — 클로드 코드 캐릭터(픽셀 게). 대화창·공지·자료 요청 창의 프로필로 쓴다
 function Hiro({ size = 30 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" style={{ flex: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.18))' }} aria-label="히로">
-      <defs>
-        <radialGradient id="hiroG" gradientUnits="userSpaceOnUse" cx="26" cy="20" r="46">
-          <stop offset="0" stopColor="#ffb561" />
-          <stop offset="1" stopColor="#f47b16" />
-        </radialGradient>
-      </defs>
-      <g fill="url(#hiroG)">
-        <circle cx="21" cy="21" r="15" />
-        <circle cx="43" cy="21" r="15" />
-        <circle cx="21" cy="43" r="15" />
-        <circle cx="43" cy="43" r="15" />
-        <rect x="16" y="16" width="32" height="32" />
+    <svg width={size} height={size} viewBox="0 0 24 24" shapeRendering="crispEdges" style={{ flex: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.18))' }} aria-label="히로">
+      <g fill="#d77757">
+        <rect x="5" y="5" width="14" height="10" />
+        <rect x="2" y="9" width="3" height="3" />
+        <rect x="19" y="9" width="3" height="3" />
+        <rect x="6" y="15" width="1.5" height="4" />
+        <rect x="8.5" y="15" width="1.5" height="4" />
+        <rect x="14" y="15" width="1.5" height="4" />
+        <rect x="16.5" y="15" width="1.5" height="4" />
       </g>
-      <ellipse cx="25" cy="33" rx="4.2" ry="6.4" fill="#231a14" />
-      <ellipse cx="39" cy="33" rx="4.2" ry="6.4" fill="#231a14" />
-      <circle cx="26.3" cy="30.4" r="1.5" fill="#fff" />
-      <circle cx="40.3" cy="30.4" r="1.5" fill="#fff" />
+      <rect x="8" y="7.5" width="1.6" height="3" fill="#231a14" />
+      <rect x="14.4" y="7.5" width="1.6" height="3" fill="#231a14" />
     </svg>
   )
 }
