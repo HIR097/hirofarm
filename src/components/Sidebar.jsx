@@ -64,15 +64,18 @@ export const MENU_ITEMS = [
   { key: 'home', label: '홈', Icon: IconHome, type: 'page' },
   // 달력·칼로리 탭은 26-09-06 홈으로 흡수 (라우트는 App.jsx 에 남아 있음)
   { key: 'body', label: '몸', Icon: IconBody, type: 'page' },
-  { key: 'cook', label: '요리', Icon: IconFlame, type: 'page' },
-  { key: 'scratch', label: '낙서장', Icon: IconNote, type: 'page' },
-  { key: 'english', label: '영어', Icon: IconBook, type: 'page' },
-  { key: 'holdem', label: '홀덤', Icon: IconBook, type: 'page' },
-  { key: 'crypto', label: '크립토', Icon: IconBook, type: 'page' },
-  { key: 'goals', label: '목표', Icon: IconSchedule, type: 'page' },
+  { key: 'goals', label: '12주 플랜', Icon: IconSchedule, type: 'page' },
+  // 26-12-05 메뉴 정리 — 12주 플랜(가이드북)에 쓰는 홈·몸·플랜만 남겼다.
+  // 요리·낙서장·영어·홀덤·크립토 탭과 팔로워 트래커·워크북 프로젝트는 메뉴에서만 내렸다
+  // (페이지 파일과 App.jsx 라우트, 저장된 기록은 그대로 — 아래 줄을 되살리면 다시 보인다).
+  // { key: 'cook', label: '요리', Icon: IconFlame, type: 'page' },
+  // { key: 'scratch', label: '낙서장', Icon: IconNote, type: 'page' },
+  // { key: 'english', label: '영어', Icon: IconBook, type: 'page' },   // 7주차(1/18~)에 되살린다
+  // { key: 'holdem', label: '홀덤', Icon: IconBook, type: 'page' },
+  // { key: 'crypto', label: '크립토', Icon: IconBook, type: 'page' },
+  // { key: 'lovelab', ...proj('lovelab'), Icon: IconPulse, type: 'project', href: '/lovelab-followers.html' },
+  // { key: 'cbt', ...proj('cbt'), Icon: IconNote, type: 'project', href: '/cbt.html' },
   // 맹그로브 신촌 프로젝트 탭은 26-09-06 메뉴에서 삭제 (/mangrove-building.html 파일은 그대로)
-  { key: 'lovelab', ...proj('lovelab'), Icon: IconPulse, type: 'project', href: '/lovelab-followers.html' },
-  { key: 'cbt', ...proj('cbt'), Icon: IconNote, type: 'project', href: '/cbt.html' },
   // 인생플랜(대출 상환 플랜) 페이지는 26-09-06 목표 탭 세부탭으로 이동 (/plan.html 은 그대로)
 ]
 

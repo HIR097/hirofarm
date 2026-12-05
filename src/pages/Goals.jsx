@@ -126,7 +126,7 @@ export default function Goals() {
 
   return (
     <div style={{ width: '100%', minWidth: 0 }}>
-      <SubTabs value={sub} onChange={setSub} items={[['goals', '목표'], ['debt', '대출 상환 플랜']]} />
+      <SubTabs value={sub} onChange={setSub} items={[['goals', '12주 플랜'], ['debt', '대출 상환 플랜']]} />
 
       {sub === 'debt' && (
         <div style={{ ...card, padding: 0, overflow: 'hidden', height: 'calc(100vh - 190px)', minHeight: 520 }}>
@@ -147,8 +147,8 @@ export default function Goals() {
           {/* 2027 목표 — 1열 8행 */}
           <div style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-              <div style={h2}>2027년 말 목표</div>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>측정 가능한 것만 · 지금 → 목표 · 부채·INSEAD 숫자는 대출 상환 플랜이 원본{syncMsg && ` · ${syncMsg}`}</span>
+              <div style={h2}>12주 뒤 목표</div>
+              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>지금 → 2027-02-28 · 다섯 가지만 지킨다: 기상 고정 · 약은 의사와만 · 자정 이후 화면·결제 없음 · 하루 한 줄 · 빨래 수·일{syncMsg && ` · ${syncMsg}`}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
               {data.goals.map((g) => (
@@ -168,8 +168,8 @@ export default function Goals() {
           {/* 분기 로드맵 — 5행 (분기당 한 줄, 항목은 가로로) */}
           <div style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-              <div style={h2}>분기 로드맵 <span style={{ ...mono, fontSize: 12, color: 'var(--text-3)', fontWeight: 500, marginLeft: 8 }}>{doneCount}/{totalCount}</span></div>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>끝낸 것은 눌러서 체크 · 못 한 항목은 지우지 말고 다음 분기로</span>
+              <div style={h2}>주차별 프로그램 <span style={{ ...mono, fontSize: 12, color: 'var(--text-3)', fontWeight: 500, marginLeft: 8 }}>{doneCount}/{totalCount}</span></div>
+              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>끝낸 것은 눌러서 체크 · 기준을 못 채운 주는 같은 주를 한 번 더</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
               {data.quarters.map((q) => {
