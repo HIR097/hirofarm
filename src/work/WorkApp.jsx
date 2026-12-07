@@ -315,7 +315,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
   // 급한 카드 = 급함 표시(그룹장 지시 등) · 제목에 중요/긴급 · 기한이 내일까지(지난 것 포함) → 빨간 굵은 테두리·글씨, 열 맨 위
   const t = ymd(today)
   const soon = ymd(addDays(today, 1))
-  // 회신 대기 카드는 내가 할 일이 없으므로 급함에서 빼고, 흐리게 해서 열 맨 아래로 보낸다
+  // 회신 대기 카드는 내가 할 일이 없으므로 급함에서 빼고, 제목만 또렷하게 두고 메모·기한은 흐리게 해서 열 맨 아래로 보낸다
   const isWait = (c) => (c.status === 'wait' ? 1 : 0)
   const isUrgent = (c) => (!isWait(c) && (c.urgent || /중요|긴급/.test(c.title) || (c.due && c.due <= soon)) ? 1 : 0)
   // 공지 — 오늘 챙길 것: 주기표의 오늘 항목, 기한 지남·오늘·내일 카드, 급함 카드
@@ -505,7 +505,7 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         e.stopPropagation()
                         drop(lane.id, list, c)
                       }}
-                      style={{ position: 'relative', padding: '11px 10px 11px 12px', borderBottom: '1px solid var(--line)', borderLeft: `3px solid ${isUrgent(c) ? RED : 'transparent'}`, background: isUrgent(c) ? 'var(--urgent-bg)' : 'transparent', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 30 + 'ms', opacity: drag === c.id ? 0.4 : isWait(c) ? 0.45 : 1, ...(over === c.id && drag !== c.id ? { boxShadow: `0 -2px 0 ${BLUE}` } : null) }}
+                      style={{ position: 'relative', padding: '11px 10px 11px 12px', borderBottom: '1px solid var(--line)', borderLeft: `3px solid ${isUrgent(c) ? RED : 'transparent'}`, background: isUrgent(c) ? 'var(--urgent-bg)' : 'transparent', cursor: 'pointer', animationDelay: Math.min(ci, 12) * 30 + 'ms', opacity: drag === c.id ? 0.4 : 1, ...(over === c.id && drag !== c.id ? { boxShadow: `0 -2px 0 ${BLUE}` } : null) }}
                     >
                       <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
                         <button
@@ -520,14 +520,14 @@ function Board({ cards, today, retired, onCycle, onDelete, onEdit, onAdd, onMove
                         </button>
                         <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: isUrgent(c) ? 750 : 600, color: 'var(--text)', lineHeight: 1.45, letterSpacing: '-.01em' }}>{c.title}</div>
                         {c.due && (
-                          <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: BLUE }}>
+                          <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: 2, color: BLUE, opacity: isWait(c) ? 0.45 : 1 }}>
                             {c.due < ymd(today) && <span style={{ color: isWait(c) ? 'var(--text-3)' : RED }}>지남 </span>}
                             {md(fromYmd(c.due))}
                           </span>
                         )}
                       </div>
                       {c.notes?.length > 0 && (
-                        <ul style={{ margin: '5px 0 0 25px', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
+                        <ul style={{ margin: '5px 0 0 25px', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55, opacity: isWait(c) ? 0.45 : 1 }}>
                           {c.notes.map((n, i) => (
                             <li key={i} style={{ display: 'flex', gap: 6 }}>
                               <span style={{ color: 'var(--text-3)' }}>·</span>
