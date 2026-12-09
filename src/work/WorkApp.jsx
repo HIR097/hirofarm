@@ -609,6 +609,59 @@ function Funds({ mobile }) {
   )
 }
 
+// ── Monthly Routine — 주기표를 월별로 본다 ─────────────────────
+function Routine({ today, retired, mobile }) {
+  const [mo, setMo] = useState(today.getMonth() + 1)
+  const year = today.getFullYear()
+  const last = new Date(year, mo, 0).getDate()
+  const live = DATA.schedule.filter((s) => !retired[s.id] && (s.months.length === 0 || s.months.includes(mo)))
+  const dated = live.filter((s) => s.dow == null).sort((a, b) => Math.min(a.day, last) - Math.min(b.day, last))
+  const weekly = live.filter((s) => s.dow != null).sort((a, b) => a.dow - b.dow)
+  const isNow = mo === today.getMonth() + 1
+  const row = (s, when, hot) => (
+    <div key={s.id} style={{ display: 'flex', gap: 12, padding: '9px 0', borderTop: '1px solid var(--line)', fontSize: 13.5, alignItems: 'baseline' }}>
+      <span style={{ width: mobile ? 62 : 78, flex: 'none', fontWeight: 700, color: hot ? RED : 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{when}</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ fontWeight: 600, color: s.direct ? RED : 'var(--text)' }}>{s.title}{s.direct ? ' — 직접 지급' : ''}</span>
+        <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-3)' }}>
+          {LANE[s.fund] || s.fund} · {s.months.length ? '연 ' + s.months.length + '회' : s.dow != null ? '매주' : '매월'}
+        </span>
+        {s.from && <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>{s.from}일부터 챙김</div>}
+        {s.note && <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2, lineHeight: 1.5 }}>{s.note}</div>}
+      </span>
+    </div>
+  )
+  return (
+    <div style={{ maxWidth: 860 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+        {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+          <button key={m} onClick={() => setMo(m)} style={{ ...btn(mo === m ? 'solid' : ''), padding: '7px 13px', borderRadius: 999 }}>
+            {m}월
+          </button>
+        ))}
+      </div>
+      <div style={cardBox}>
+        <div style={{ ...label, marginBottom: 8 }}>{mo}월 일정 · {dated.length}건</div>
+        {dated.map((s) => {
+          const d = Math.min(s.day, last)
+          const date = new Date(year, mo - 1, d)
+          return row(s, `${d}일(${DOW[date.getDay()]})`, isNow && d === today.getDate())
+        })}
+        {dated.length === 0 && <div style={{ fontSize: 13, color: 'var(--text-3)' }}>이 달에 날짜가 정해진 업무가 없어.</div>}
+      </div>
+      {weekly.length > 0 && (
+        <div style={{ ...cardBox, marginTop: 14 }}>
+          <div style={{ ...label, marginBottom: 8 }}>매주</div>
+          {weekly.map((s) => row(s, `${DOW[s.dow]}요일`, isNow && s.dow === today.getDay()))}
+        </div>
+      )}
+      <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 10 }}>
+        날짜는 주기표 기준일이야 (말일 업무는 그 달 말일로 표시). 영업일 조정은 반영하지 않았어.
+      </div>
+    </div>
+  )
+}
+
 // ── 대화창 ───────────────────────────────────────────────────
 // 주기표·업무현황 기한을 보고 "했어?" 를 묻는다. 안 했다고 한 건은 7일 동안 계속 다시 묻는다.
 function buildChat(today, cards, answers, retired = {}, mute = {}) {
@@ -972,6 +1025,7 @@ function Chat({ today, setToday, cards, history, mute = {}, rules = [], onDropRu
 const TABS = [
   ['board', '업무현황', '펀드별 진행 업무를 한눈에'],
   ['funds', '자산개요', '펀드별 기본 정보'],
+  ['routine', 'Monthly Routine', '월별 반복 업무 일정'],
 ]
 
 export default function WorkApp() {
@@ -1295,6 +1349,7 @@ export default function WorkApp() {
           <nav style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {nav('board', '업무현황')}
             {nav('funds', '자산개요')}
+            {nav('routine', 'Monthly Routine')}
           </nav>
           <div style={{ flex: 1 }} />
           <div style={{ padding: '4px 13px', fontSize: 11.5, color: 'var(--text-3)' }}>{synced ? syncInfo || '기기 간 동기화 켜짐' : '동기화 꺼짐 — 개인 페이지 설정에서 로그인'}</div>
@@ -1336,11 +1391,13 @@ export default function WorkApp() {
           <nav style={{ flex: 'none', display: 'flex', gap: 6, padding: '0 14px 10px', overflowX: 'auto' }}>
             {nav('board', '업무현황')}
             {nav('funds', '자산개요')}
+            {nav('routine', 'Monthly Routine')}
           </nav>
         )}
         <div key={tab} className="hy-in" style={{ flex: 1, overflowY: 'auto', padding: mobile ? '4px 14px calc(110px + env(safe-area-inset-bottom))' : '6px 28px 36px' }}>
           {tab === 'board' && <Board cards={cards} today={today} retired={st.retired} onMove={(laneId, ids) => change((s) => ({ ...s, edits: { ...s.edits, ...Object.fromEntries(ids.map((id, i) => [id, { ...s.edits?.[id], fund: laneId, rank: i }])) } }))} onCycle={setStatus} onAdd={(card) => change((s) => ({ ...s, added: [...s.added, { id: 'u_' + Date.now().toString(36), status: 'todo', ...card }] }))} onEdit={(id, patch) => change((s) => ({ ...s, edits: { ...s.edits, [id]: { ...s.edits?.[id], ...patch } } }))} onDelete={(c) => askConfirm(`「${c.title}」 카드를 업무현황에서 삭제합니다.`, '삭제', () => removeCard(c.id))} />}
           {tab === 'funds' && <Funds mobile={mobile} />}
+          {tab === 'routine' && <Routine today={today} retired={st.retired} mobile={mobile} />}
         </div>
       </main>
 
