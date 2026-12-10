@@ -609,54 +609,97 @@ function Funds({ mobile }) {
   )
 }
 
-// ── Monthly Routine — 주기표를 월별로 본다 ─────────────────────
+// ── Monthly Routine — 주기표를 달력으로 본다 ─────────────────────
+// 업무 종류(cat)별 색. 급함(버건디)과 겹치지 않는 색만 쓴다.
+const CAT = {
+  report: ['보고', '#3b6fd4'],
+  tax: ['세무', '#d98a00'],
+  dividend: ['분배', '#1f9d6b'],
+  lender: ['대주', '#7a5cd6'],
+  insurance: ['보험', '#0f9aa8'],
+  repeat: ['반복', '#7b8794'],
+}
+const catOf = (s) => CAT[s.cat] || CAT.repeat
+const flat = { ...cardBox, borderRadius: 0, boxShadow: 'none' }
+
 function Routine({ today, retired = {}, mobile }) {
   const [mo, setMo] = useState(today.getMonth() + 1)
+  const [sel, setSel] = useState(null)
   const year = today.getFullYear()
   const last = new Date(year, mo, 0).getDate()
-  const live = DATA.schedule.filter((s) => !retired[s.id] && (s.months.length === 0 || s.months.includes(mo)))
-  const dated = live.filter((s) => s.dow == null).sort((a, b) => Math.min(a.day, last) - Math.min(b.day, last))
-  const weekly = live.filter((s) => s.dow != null).sort((a, b) => a.dow - b.dow)
+  const lead = new Date(year, mo - 1, 1).getDay()
   const isNow = mo === today.getMonth() + 1
-  const row = (s, when, hot) => (
-    <div key={s.id} style={{ display: 'flex', gap: 12, padding: '9px 0', borderTop: '1px solid var(--line)', fontSize: 13.5, alignItems: 'baseline' }}>
-      <span style={{ width: mobile ? 62 : 78, flex: 'none', fontWeight: 700, color: hot ? RED : 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{when}</span>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ fontWeight: 600, color: s.direct ? RED : 'var(--text)' }}>{s.title}{s.direct ? ' — 직접 지급' : ''}</span>
-        <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-3)' }}>
-          {LANE[s.fund] || s.fund} · {s.months.length ? '연 ' + s.months.length + '회' : s.dow != null ? '매주' : '매월'}
-        </span>
-        {s.from && <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>{s.from}일부터 챙김</div>}
-        {s.note && <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2, lineHeight: 1.5 }}>{s.note}</div>}
-      </span>
-    </div>
+  const days = Array.from({ length: last }, (_, i) => scheduleOn(new Date(year, mo - 1, i + 1), retired))
+  const total = new Set(days.flat().map((s) => s.id)).size
+  const cells = [...Array(lead).fill(null), ...days.map((list, i) => ({ d: i + 1, list }))]
+  while (cells.length % 7) cells.push(null)
+  const picked = sel && DATA.schedule.find((s) => s.id === sel)
+  const freq = (s) => (s.months.length ? '연 ' + s.months.length + '회' : s.dow != null ? '매주 ' + DOW[s.dow] + '요일' : '매월')
+  const item = (s, d) => (
+    <button
+      key={s.id}
+      onClick={() => setSel(sel === s.id ? null : s.id)}
+      title={s.note || s.title}
+      style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderLeft: `3px solid ${catOf(s)[1]}`, borderRadius: 0, background: catOf(s)[1] + (sel === s.id ? '40' : '1f'), color: 'var(--text)', padding: mobile ? '2px 3px' : '3px 6px', marginTop: 3, fontFamily: 'inherit', fontSize: mobile ? 10 : 12, fontWeight: s.direct ? 700 : 500, lineHeight: 1.35, cursor: 'pointer', overflowWrap: 'anywhere' }}
+    >
+      {s.title}
+      {s.direct ? ' — 직접 지급' : ''}
+    </button>
   )
   return (
-    <div style={{ maxWidth: 860 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'repeat(6, 1fr)' : 'repeat(12, 1fr)', borderTop: '2px solid var(--text)', borderLeft: '1px solid var(--line)', marginBottom: 12 }}>
         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-          <button key={m} onClick={() => setMo(m)} style={{ ...btn(mo === m ? 'solid' : ''), padding: '7px 13px', borderRadius: 999 }}>
+          <button key={m} onClick={() => { setMo(m); setSel(null) }} style={{ ...btn(mo === m ? 'solid' : ''), borderRadius: 0, border: 0, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', padding: '8px 0' }}>
             {m}월
           </button>
         ))}
       </div>
-      <div style={cardBox}>
-        <div style={{ ...label, marginBottom: 8 }}>{mo}월 일정 · {dated.length}건</div>
-        {dated.map((s) => {
-          const d = Math.min(s.day, last)
-          const date = new Date(year, mo - 1, d)
-          return row(s, `${d}일(${DOW[date.getDay()]})`, isNow && d === today.getDate())
-        })}
-        {dated.length === 0 && <div style={{ fontSize: 13, color: 'var(--text-3)' }}>이 달에 날짜가 정해진 업무가 없어.</div>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', alignItems: 'center', marginBottom: 8, fontSize: 12, color: 'var(--text-2)' }}>
+        <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginRight: 4 }}>{year}년 {mo}월</span>
+        <span>{total}건</span>
+        <span style={{ flex: 1 }} />
+        {Object.entries(CAT).map(([k, [name, color]]) => (
+          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <span style={{ width: 10, height: 10, background: color }} />
+            {name}
+          </span>
+        ))}
       </div>
-      {weekly.length > 0 && (
-        <div style={{ ...cardBox, marginTop: 14 }}>
-          <div style={{ ...label, marginBottom: 8 }}>매주</div>
-          {weekly.map((s) => row(s, `${DOW[s.dow]}요일`, isNow && s.dow === today.getDay()))}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', borderTop: '2px solid var(--text)', borderLeft: '1px solid var(--line)', background: 'var(--surface)' }}>
+        {[...DOW].map((w, i) => (
+          <div key={w} style={{ padding: '6px 8px', fontSize: 12, fontWeight: 700, color: i === 0 ? RED : i === 6 ? BLUE : 'var(--text-2)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)' }}>{w}</div>
+        ))}
+        {cells.map((c, i) => {
+          const hot = c && isNow && c.d === today.getDate()
+          const wk = i % 7 === 0 || i % 7 === 6
+          return (
+            <div key={i} style={{ minHeight: mobile ? 76 : 118, padding: mobile ? 3 : 6, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: !c || wk ? 'var(--surface2)' : 'transparent', boxShadow: hot ? 'inset 0 0 0 2px var(--accent)' : 'none' }}>
+              {c && (
+                <>
+                  <div style={{ fontSize: 12.5, fontWeight: hot ? 800 : 600, fontVariantNumeric: 'tabular-nums', color: hot ? 'var(--accent)' : i % 7 === 0 ? RED : i % 7 === 6 ? BLUE : 'var(--text-2)' }}>
+                    {c.d}
+                    {hot ? ' 오늘' : ''}
+                  </div>
+                  {c.list.map((s) => item(s, c.d))}
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {picked && (
+        <div style={{ ...flat, marginTop: 12, borderLeft: `3px solid ${catOf(picked)[1]}`, fontSize: 13.5 }}>
+          <div style={{ fontWeight: 700, color: picked.direct ? RED : 'var(--text)' }}>{picked.title}{picked.direct ? ' — 직접 지급' : ''}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>
+            {catOf(picked)[0]} · {LANE[picked.fund] || picked.fund} · {freq(picked)}
+            {picked.from ? ` · ${picked.from}일부터 챙김` : ''}
+          </div>
+          {picked.note && <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 6, lineHeight: 1.55 }}>{picked.note}</div>}
         </div>
       )}
       <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 10 }}>
-        날짜는 주기표 기준일이야 (말일 업무는 그 달 말일로 표시). 영업일 조정은 반영하지 않았어.
+        날짜는 주기표 기준일이야 (말일 업무는 그 달 말일로 표시). 영업일 조정은 반영하지 않았어. 항목을 누르면 아래에 메모가 보여.
       </div>
     </div>
   )
