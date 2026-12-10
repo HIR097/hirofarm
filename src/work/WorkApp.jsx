@@ -610,7 +610,7 @@ function Funds({ mobile }) {
 }
 
 // ── Monthly Routine — 주기표를 월별로 본다 ─────────────────────
-function Routine({ today, retired, mobile }) {
+function Routine({ today, retired = {}, mobile }) {
   const [mo, setMo] = useState(today.getMonth() + 1)
   const year = today.getFullYear()
   const last = new Date(year, mo, 0).getDate()
