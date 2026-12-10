@@ -650,13 +650,13 @@ function Routine({ today, retired = {}, mobile }) {
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'repeat(6, 1fr)' : 'repeat(12, 1fr)', borderTop: '2px solid var(--text)', borderLeft: '1px solid var(--line)', marginBottom: 12 }}>
         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-          <button key={m} onClick={() => { setMo(m); setSel(null) }} style={{ ...btn(mo === m ? 'solid' : ''), borderRadius: 0, border: 0, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', padding: '8px 0' }}>
+          <button key={m} onClick={() => { setMo(m); setSel(null) }} style={{ ...btn(mo === m ? 'solid' : ''), borderRadius: 0, border: 0, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', padding: '8px 0', ...(m === today.getMonth() + 1 ? (mo === m ? { background: RED, color: '#fff' } : { color: RED, fontWeight: 800, background: 'var(--urgent-bg)' }) : null) }}>
             {m}월
           </button>
         ))}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', alignItems: 'center', marginBottom: 8, fontSize: 12, color: 'var(--text-2)' }}>
-        <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginRight: 4 }}>{year}년 {mo}월</span>
+        <span style={{ fontSize: 16, fontWeight: 800, color: isNow ? RED : 'var(--text)', marginRight: 4 }}>{year}년 {mo}월</span>
         <span>{total}건</span>
         <span style={{ flex: 1 }} />
         {Object.entries(CAT).map(([k, [name, color]]) => (
@@ -674,10 +674,10 @@ function Routine({ today, retired = {}, mobile }) {
           const hot = c && isNow && c.d === today.getDate()
           const wk = i % 7 === 0 || i % 7 === 6
           return (
-            <div key={i} style={{ minHeight: mobile ? 76 : 118, padding: mobile ? 3 : 6, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: !c || wk ? 'var(--surface2)' : 'transparent', boxShadow: hot ? 'inset 0 0 0 2px var(--accent)' : 'none' }}>
+            <div key={i} style={{ minHeight: mobile ? 76 : 118, padding: mobile ? 3 : 6, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: !c || wk ? 'var(--surface2)' : 'transparent', boxShadow: hot ? `inset 0 0 0 2px ${RED}` : 'none' }}>
               {c && (
                 <>
-                  <div style={{ fontSize: 12.5, fontWeight: hot ? 800 : 600, fontVariantNumeric: 'tabular-nums', color: hot ? 'var(--accent)' : i % 7 === 0 ? RED : i % 7 === 6 ? BLUE : 'var(--text-2)' }}>
+                  <div style={{ fontSize: 12.5, fontWeight: hot ? 800 : 600, fontVariantNumeric: 'tabular-nums', color: hot ? RED : i % 7 === 0 ? RED : i % 7 === 6 ? BLUE : 'var(--text-2)' }}>
                     {c.d}
                     {hot ? ' 오늘' : ''}
                   </div>
