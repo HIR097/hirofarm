@@ -1071,6 +1071,11 @@ const TABS = [
   ['routine', 'Monthly Routine', '월별 반복 업무 일정'],
 ]
 
+// 메모지(포스트잇) 색 — 밝은·어두운 화면 모두 같은 노란 종이
+const MEMO_BG = '#ffe97a'
+const MEMO_INK = '#3a3000'
+const memoBtn = { border: 0, borderRadius: 7, padding: '4px 9px', background: 'rgba(0,0,0,.08)', color: 'inherit', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }
+
 export default function WorkApp() {
   const [theme, setTheme] = useLocalStorage('hy_theme', 'light')
   const [accent] = useLocalStorage('hy_accent', 'mono')
@@ -1420,6 +1425,18 @@ export default function WorkApp() {
           >
             {theme === 'dark' ? <IconSun /> : <IconMoon />}
           </button>
+          <button
+            onClick={() => change((s) => ({ ...s, memo: { ...s.memo, open: !s.memo?.open } }))}
+            aria-label="메모지"
+            title="메모지"
+            style={{ position: 'relative', width: mobile ? 36 : 42, height: mobile ? 36 : 42, flex: 'none', borderRadius: 999, border: '1px solid var(--line)', background: st.memo?.open ? MEMO_BG : 'var(--surface)', boxShadow: 'var(--shadow)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: st.memo?.open ? MEMO_INK : 'var(--text)' }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 4h14v10l-5 6H5z" />
+              <path d="M19 14h-5v6" />
+            </svg>
+            {!st.memo?.open && st.memo?.text?.trim() && <span style={{ position: 'absolute', top: -3, right: -3, width: 12, height: 12, borderRadius: 999, background: RED, border: '2px solid var(--bg)' }} />}
+          </button>
           {round(
             '히로와 대화',
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1486,6 +1503,31 @@ export default function WorkApp() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* 메모지 — 자리 비우기 전에 돌아와서 할 일을 적어 두는 포스트잇. 접기 전까지 화면 위에 떠 있고 기기 간 동기화된다 */}
+      {st.memo?.open && (
+        <div className="hy-pop" style={{ position: 'fixed', top: mobile ? 64 : 84, right: mobile ? 14 : 28, zIndex: 55, width: 320, maxWidth: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', background: MEMO_BG, color: MEMO_INK, borderRadius: 4, boxShadow: '0 14px 34px rgba(0,0,0,.28), 0 2px 4px rgba(0,0,0,.12)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 10px 4px 14px' }}>
+            <span style={{ flex: 1, fontSize: 12, fontWeight: 800, letterSpacing: '.06em', opacity: 0.6 }}>돌아와서 할 일</span>
+            {st.memo?.text && (
+              <button onClick={() => changeU('메모지를 비웠어', (s) => ({ ...s, memo: { ...s.memo, text: '' } }))} style={memoBtn}>
+                비우기
+              </button>
+            )}
+            <button onClick={() => change((s) => ({ ...s, memo: { ...s.memo, open: false } }))} style={memoBtn}>
+              접기
+            </button>
+          </div>
+          <textarea
+            value={st.memo?.text || ''}
+            onChange={(e) => change((s) => ({ ...s, memo: { ...s.memo, text: e.target.value } }))}
+            placeholder={'점심·퇴근 전에 적어 두기\n예) 태평양 날인본 금액 확인'}
+            spellCheck={false}
+            autoFocus={!st.memo?.text}
+            rows={Math.min(18, Math.max(6, (st.memo?.text || '').split('\n').length + 1))}
+            style={{ border: 0, outline: 'none', resize: 'vertical', background: 'transparent', color: 'inherit', padding: '4px 14px 14px', fontFamily: 'inherit', fontSize: 17, fontWeight: 600, lineHeight: 1.55 }}
+          />
         </div>
       )}
       {/* 대화 · 알림 패널 — macOS 알림 센터처럼 오른쪽에서 밀려 나와 화면 위에 덮인다. 바깥을 누르면 닫힌다 */}
