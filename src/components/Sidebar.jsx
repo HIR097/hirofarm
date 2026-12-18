@@ -24,6 +24,15 @@ function IconChevron({ dir }) {
   )
 }
 
+function IconBag() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 8h14l-1 12H6L5 8z" />
+      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+    </svg>
+  )
+}
+
 function IconBody() {
   return (
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -65,6 +74,7 @@ export const MENU_ITEMS = [
   // 달력·칼로리 탭은 26-09-06 홈으로 흡수 (라우트는 App.jsx 에 남아 있음)
   { key: 'body', label: '몸', Icon: IconBody, type: 'page' },
   { key: 'goals', label: '12주 플랜', Icon: IconSchedule, type: 'page' },
+  { key: 'wish', label: '살 것', Icon: IconBag, type: 'page' },   // 26-12-18 성과급 보상 몫에서 살 것
   // 26-12-05 메뉴 정리 — 12주 플랜(가이드북)에 쓰는 홈·몸·플랜만 남겼다.
   // 요리·낙서장·영어·홀덤·크립토 탭과 팔로워 트래커·워크북 프로젝트는 메뉴에서만 내렸다
   // (페이지 파일과 App.jsx 라우트, 저장된 기록은 그대로 — 아래 줄을 되살리면 다시 보인다).

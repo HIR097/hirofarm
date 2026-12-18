@@ -16,6 +16,7 @@ import Goals from './pages/Goals.jsx'
 import Holdem from './pages/Holdem.jsx'
 import Crypto from './pages/Crypto.jsx'
 import Cook from './pages/Cook.jsx'
+import Wishlist from './pages/Wishlist.jsx'
 
 // 첫 화면. 예전엔 'home'(대시보드)이었으나 그 탭을 없애서 칼로리를 기본으로 둔다.
 const DEFAULT_TAB = 'home'   // 2026-09-04 홈(달력 + 오늘 할 일 + 칼로리 + 2027 플랜)
@@ -117,6 +118,7 @@ export default function App() {
           {tab === 'holdem' && <Holdem />}
           {tab === 'crypto' && <Crypto />}
           {tab === 'cook' && <Cook />}
+          {tab === 'wish' && <Wishlist />}
         </div>
       </main>
 

@@ -31,7 +31,7 @@ export function setMode(mode) {
   location.href = mode === 'work' ? WORK_URL : '/'
 }
 
-const BOOT_DATA = ['/enc/labels.js.enc', '/enc/fundSchedule.js.enc', '/enc/finance.js.enc', '/enc/body.js.enc', '/enc/insta.js.enc', '/enc/schedule.js.enc']
+const BOOT_DATA = ['/enc/labels.js.enc', '/enc/fundSchedule.js.enc', '/enc/finance.js.enc', '/enc/body.js.enc', '/enc/insta.js.enc', '/enc/schedule.js.enc', '/enc/wishlist.js.enc']
 
 const CSS = `
 .hygate{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:row;
